@@ -173,6 +173,45 @@ def test_bad_password_change_is_refused_and_changes_nothing(
     assert saved.password_hash == user.password_hash
 
 
+def _change_password(client: FlaskClient, current: str):
+    return _save(
+        client, current_password=current, password=NEW_PASSWORD, confirm=NEW_PASSWORD
+    )
+
+
+def test_password_change_guesses_are_limited(
+    client: FlaskClient, db_app: Flask, user: User, password: str
+):
+    """A stolen session cannot guess the current password without limit."""
+    db_app.config["LOGIN_MAX_FAILURES"] = 2
+    for _ in range(2):
+        assert _change_password(client, "wrong password!").status_code == 200
+
+    rv = _change_password(client, password)
+
+    assert rv.status_code == 429
+    assert "Too many failed login attempts" in rv.get_data(as_text=True)
+    assert _saved(db_app, user.email).password_hash == user.password_hash
+
+
+def test_password_change_clears_earlier_wrong_guesses(
+    client: FlaskClient, db_app: Flask, user: User, password: str
+):
+    db_app.config["LOGIN_MAX_FAILURES"] = 2
+    assert _change_password(client, "wrong password!").status_code == 200
+    assert _change_password(client, password).status_code == 302
+
+    for _ in range(2):
+        rv = _save(
+            client,
+            current_password="wrong password!",
+            password="another-new-password",
+            confirm="another-new-password",
+        )
+        assert rv.status_code == 200
+        assert "Current password is incorrect." in rv.get_data(as_text=True)
+
+
 # Avatar menu
 
 

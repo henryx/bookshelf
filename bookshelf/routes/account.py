@@ -1,6 +1,14 @@
 from datetime import UTC, datetime
 
-from flask import Blueprint, Response, current_app, flash, render_template, url_for
+from flask import (
+    Blueprint,
+    Response,
+    current_app,
+    flash,
+    render_template,
+    request,
+    url_for,
+)
 from flask_login import current_user, login_required, login_user
 from werkzeug.wrappers import Response as BaseResponse
 
@@ -11,8 +19,16 @@ from bookshelf.models.collection_csv import (
     export_collection,
     import_collection,
 )
-from bookshelf.models.users import User, authenticate, find_by_id, update_account
+from bookshelf.models.users import (
+    User,
+    authenticate,
+    clear_login_failures,
+    find_by_id,
+    start_login_attempt,
+    update_account,
+)
 from bookshelf.routes import htmx_redirect, is_htmx
+from bookshelf.routes.auth import TOO_MANY_ATTEMPTS
 from bookshelf.routes.forms import AccountForm, ImportForm
 
 __all__ = ["account_route"]
@@ -31,13 +47,50 @@ def _render(form: AccountForm) -> str:
     return render_template(template, form=form)
 
 
+def _check_current_password(user: User, form: AccountForm) -> int | None:
+    """
+    None when the typed current password is right; else the error is added
+    to the form and its status returned. Wrong guesses count as failed logins
+    for the email and IP, so a stolen session cannot guess without limit.
+    """
+    session = get_session()
+    ip = request.remote_addr or ""
+    cfg = current_app.config
+    if not start_login_attempt(
+        session,
+        user.email,
+        ip,
+        max_failures=cfg["LOGIN_MAX_FAILURES"],
+        max_ip_failures=cfg["LOGIN_MAX_IP_FAILURES"],
+        window_minutes=cfg["LOGIN_BLOCK_MINUTES"],
+    ):
+        current_app.logger.warning(
+            "Blocked password change for %s from %s: too many failed attempts",
+            user.email,
+            ip,
+        )
+        form.form_errors.append(TOO_MANY_ATTEMPTS)
+        return 429
+    if not authenticate(session, user.email, form.current_password.data or ""):
+        current_app.logger.warning(
+            "Password change for %s from %s refused: wrong current password",
+            user.email,
+            ip,
+        )
+        form.form_errors.append(WRONG_CURRENT_PASSWORD)
+        return 200
+    clear_login_failures(session, user.email, ip)
+    return None
+
+
 @account_route.route("/account", methods=("GET", "POST"))
 @login_required
-def account() -> BaseResponse | str:
+def account() -> BaseResponse | str | tuple[str, int]:
     """
     The current user's own name, surname and password. A new password needs
     the current one, so a session left open cannot be used to take the
-    account over; it ends the user's other sessions but renews this one.
+    account over (its wrong guesses are limited as logins are); it ends the
+    user's other sessions but renews this one.
     """
     user: User = current_user._get_current_object()
     form = _account_form(user)
@@ -46,14 +99,8 @@ def account() -> BaseResponse | str:
 
     session = get_session()
     password = form.password.data or None
-    if password is not None and not authenticate(
-        session, user.email, form.current_password.data or ""
-    ):
-        current_app.logger.warning(
-            "Password change for %s refused: wrong current password", user.email
-        )
-        form.form_errors.append(WRONG_CURRENT_PASSWORD)
-        return _render(form)
+    if password is not None and (status := _check_current_password(user, form)):
+        return _render(form), status
 
     update_account(
         session,

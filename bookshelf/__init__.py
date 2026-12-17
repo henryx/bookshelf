@@ -113,6 +113,8 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
+    # The barcode scan needs the camera, from the app's own pages only.
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
 }
 
 

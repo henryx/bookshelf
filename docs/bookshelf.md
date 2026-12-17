@@ -299,7 +299,9 @@ their collection to CSV or imports a CSV file into it (see "Collection CSV impor
 Decisions:
 
  - A new password needs the current one, so a session left open on a shared device cannot be used to take the
-   account over. A wrong current password is refused and logged; it is not counted towards the login limits.
+   account over. A wrong current password is refused and logged, and counts towards the login limits of the email
+   and IP (see "Login page"), so a stolen session cannot guess it without limit: over them the change is
+   refused (429) even with the right one. A right one clears the email's failures from that IP, as a login does.
  - Changing the password ends the user's sessions on other devices ("remember me" cookie included), like an admin's
    reset, but keeps this one: the user stays logged in.
  - Role and lock state are not on this page, and saving it never changes them, even if an admin changes them in
