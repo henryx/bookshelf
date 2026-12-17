@@ -404,13 +404,15 @@ it, and a test checks that every mapped table and column is in the schema the mi
   `CONSTRAINTS`, `INDEXES`), creating whatever of it is missing; `0002` is the 1.2.0 change of how users log in;
   `0003` widens `BOOKS.ISBN` to `VARCHAR(18)` for serials' codes (see "Serials (ISSN)" in docs/bookshelf.md);
   `0004` adds `USERS.LAST_LOGIN_AT`, when each user last logged in (UTC); `0005` adds `COLLECTION_BOOKS.SCORE`,
-  each user's score (1 to 5) of the books in their collection.
+  each user's score (1 to 5) of the books in their collection; `0006` gives PostgreSQL the indexes on foreign keys
+  that Firebird makes itself (`BOOK_AUTHORS.AUTHOR_ID`, `COLLECTION_BOOKS.BOOK_ID`, `LOGIN_FAILURES.ID`), and
+  changes nothing on Firebird.
   The same DDL runs on PostgreSQL, but for what `POSTGRESQL_COLLATIONS` and `POSTGRESQL_INDEXES` replace (a
   `UNICODE_CI` collation instead of the `UUID` domain, PostgreSQL having a UUID type; the descending index's
   syntax). A `SchemaChange`'s SQL can be one statement for both or one per backend (`bookshelf/db/changes.py`),
   and `bookshelf/db/catalog.py` looks objects up in either's catalog.
   Every schema change since is a new revision; never change a released one. Make one with
-  `uv run alembic revision -m "what it does" --rev-id 0005` (numbered in order), from `script.py.mako`.
+  `uv run alembic revision -m "what it does" --rev-id 0007` (numbered in order), from `script.py.mako`.
 - **Guarded changes.** A revision is a list of `SchemaChange`s (`bookshelf/db/changes.py`): each has a check
   (`bookshelf/db/catalog.py`: does the column or constraint exist?), the DDL applying it and the DDL undoing it,
   and commits on its own. `upgrade` applies them in order, skipping those already made; `downgrade` undoes them in
