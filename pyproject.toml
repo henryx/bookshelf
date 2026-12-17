@@ -16,7 +16,7 @@ requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20,<2",
     "argon2-cffi>=25.1.0,<26",
-    "authlib>=1.6,<2",
+    "authlib>=1.9.11,<2",
     "click>=8.5.1,<9",
     "email-validator>=2.4.0,<3",
     "firebird-driver>=2.1.2,<3",
@@ -28,14 +28,14 @@ dependencies = [
     "psycopg[binary]>=3.3.9,<4",
     "python-json-logger>=4.2.0,<5",
     "requests>=2.32,<3",
-    "sqlalchemy>=2.1,<2.2",
+    "sqlalchemy>=2.1.10,<2.2",
     "sqlalchemy-firebird>=2.2,<3",
     "wtforms>=3.3.2,<4",
 ]
 
 [dependency-groups]
 dev = [
-    "tox>=4.67.17,<5",
+    "tox>=4.67.21,<5",
     "ruff>=0.17.6,<0.18.0",
     "ty>=0.0.114",
     "python-dotenv[cli]>=1.2.4,<2",
@@ -44,7 +44,7 @@ dev = [
     "pytest-cov>=7.0.0,<8",
     "pip-audit>=2.10.0,<3",
     "testcontainers[postgres]>=4.15.0,<5",
-    "tox-uv>=1.37.10,<2",
+    "tox-uv>=1.37.12,<2",
     "pytest-playwright>=0.10.0,<0.11",
     "pytest-xdist>=3.8,<4",
 ]
