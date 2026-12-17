@@ -71,6 +71,9 @@
   --ink: #14231c;
   --ink-muted: #4c5e55;
   --rule: #c3d1c6;
+  /* Form fields' outline: 3:1 against the page and their own background (WCAG 1.4.11). */
+  --field-border: #6e8a7a;
+  --field-focus: var(--cloth-light);
   --on-cloth: #eef3ee;
   --on-cloth-muted: #b5c9bb;
   --lamp: rgb(255 236 200 / 0.2);
@@ -80,9 +83,9 @@
   --shade: rgb(11 31 22 / 0.35);
   --error: #a3201a;
   --error-wash: #f8e3e1;
-  /* Stars: a score's in bright cloth, the rest as faint as a rule. */
-  --star-on: var(--cloth-bright);
-  --star-off: var(--rule);
+  /* Stars: a score's in cloth, the rest as faint as a field's outline, still 3:1 (WCAG 1.4.11). */
+  --star-on: var(--cloth);
+  --star-off: var(--field-border);
 
   --font-display: "Fraunces", Georgia, serif;
   --font-body: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
@@ -96,6 +99,8 @@
     --ink: #e2ebe4;
     --ink-muted: #a3b6aa;
     --rule: #2c4339;
+    --field-border: #5e7c6d;
+    --field-focus: var(--sage);
     --shade: rgb(0 0 0 / 0.5);
     --error: #f2a9a3;
     --error-wash: #3a1513;
@@ -164,7 +169,7 @@ select,
 textarea {
   font: inherit;
   padding: 0.625rem 0.75rem;
-  border: 2px solid var(--rule);
+  border: 2px solid var(--field-border);
   border-radius: 0.5rem;
   background: var(--paper-raised);
   color: var(--ink);
@@ -173,7 +178,7 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--cloth-light);
+  border-color: var(--field-focus);
 }
 
 /* A picked catalogue book in the add-book form: shown, not edited. */
