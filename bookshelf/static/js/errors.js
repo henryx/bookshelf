@@ -43,4 +43,17 @@
       el.textContent = "Could not reach the server. Check your connection and try again.";
     }
   });
+
+  // A form swapped in with field errors: move to its first invalid field, so a
+  // screen reader reads it with its errors (its aria-describedby). After htmx's
+  // own [autofocus], which htmx:load follows.
+  document.addEventListener("htmx:load", function (event) {
+    var elt = event.detail.elt;
+    var invalid = elt.matches('[aria-invalid="true"]')
+      ? elt
+      : elt.querySelector('[aria-invalid="true"]');
+    if (invalid) {
+      invalid.focus();
+    }
+  });
 })();

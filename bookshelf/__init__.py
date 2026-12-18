@@ -18,6 +18,7 @@ from bookshelf.routes.admin import admin_route
 from bookshelf.routes.auth import auth_route, init_google, login_manager
 from bookshelf.routes.authors import authors_route
 from bookshelf.routes.collection import collection_route
+from bookshelf.routes.forms.aria import error_id, field_aria
 from bookshelf.routes.main import main_route
 from bookshelf.routes.pwa import pwa_route
 from bookshelf.routes.setup import setup_route
@@ -83,6 +84,9 @@ def create_app(overrides: Mapping[str, object] | None = None) -> Flask:
     # A book's code as shown: "ISBN" or "ISSN", and the code (0317-8471 · issue 05).
     app.jinja_env.filters["code_label"] = code_label
     app.jinja_env.filters["format_code"] = format_code
+    # A field's errors, tied to it for screen readers (_field_errors.html).
+    app.add_template_global(field_aria)
+    app.add_template_global(error_id)
     app.register_error_handler(Exception, handle_error)
     app.after_request(add_security_headers)
     db.init_app(app)

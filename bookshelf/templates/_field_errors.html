@@ -1,0 +1,4 @@
+{# A field's errors, with the ids its field_aria() points to (bookshelf/routes/forms/aria.py). #}
+{% macro field_errors(field_id, errors) -%}
+  {% for error in errors %}<p id="{{ error_id(field_id, loop.index) }}" class="error">{{ error }}</p>{% endfor %}
+{%- endmacro %}

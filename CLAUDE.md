@@ -136,7 +136,7 @@ Avoid generic AI aesthetics. Make creative, distinctive choices.
 ### Forms
 - Use Flask-WTF (`FlaskForm`) for forms; keep CSRF protection enabled
 - Validate with WTForms validators and `validate_<field>()` methods
-- Always handle form errors in templates
+- Always handle form errors in templates: a field's with `field_errors(id, errors)` (`_field_errors.html`) and its input given `**field_aria(id, errors, hint_id)` (`| xmlattr` on a plain tag), so screen readers tie them (`tests/test_field_errors.py`); the form's own in `role="alert"`
 - Disable submit buttons during HTMX requests
 
 ## Testing

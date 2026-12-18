@@ -1,3 +1,4 @@
+{% from "_field_errors.html" import field_errors %}
 <form id="user-form" class="card" method="post"
       action="{{ url_for('admin.user_details', user_id=user.id) }}"
       hx-post="{{ url_for('admin.user_details', user_id=user.id) }}"
@@ -26,8 +27,8 @@
     <span>{{ "With Google" if user.auth_method.value == "GOOGLE" else "With a password" }}</span>
   {% else %}
     <label for="edit-role">{{ form.role.label.text }}</label>
-    {{ form.role(id="edit-role") }}
-    {% for error in form.role.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    {{ form.role(id="edit-role", **field_aria("edit-role", form.role.errors)) }}
+    {{ field_errors("edit-role", form.role.errors) }}
 
     <label class="checkbox">{{ form.locked(id="edit-locked") }} {{ form.locked.label.text }}</label>
 

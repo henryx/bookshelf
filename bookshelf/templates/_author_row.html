@@ -1,12 +1,13 @@
 {# One author row of a book form (see _author_rows.html). Takes id_prefix, index (a number, or "__index__" in the
-   <template> that js/rows.js copies), name, surname, errors and first: the first row
-   has the + button, the others a - button. Both submit the form when JavaScript
+   <template> that js/rows.js copies), name, surname, name_errors,
+   surname_errors and first: the first row has the + button, the others a - button. Both submit the form when JavaScript
    is off, so the server adds or removes the row. readonly (a picked book in the add-book form):
    read-only fields and no buttons. #}
+{% from "_field_errors.html" import field_errors %}
 {# Typing in either field fills its suggestion list with matching authors from the
    server (js/suggestions.js sends the text as q); picking one fills both fields. #}
 {% set prefix = "authors-" ~ index %}
-{% macro author_input(field, value, placeholder) %}
+{% macro author_input(field, value, placeholder, errors) %}
   {% set id = id_prefix ~ prefix ~ "-" ~ field %}
   <div class="suggest">
     <input id="{{ id }}" name="{{ prefix }}-{{ field }}" value="{{ value or '' }}"
@@ -15,13 +16,14 @@
            data-suggest data-author-field="{{ field }}"
            hx-get="{{ url_for('suggestions.authors') }}" hx-vals='{"field": "{{ field }}"}'
            hx-trigger="input changed delay:200ms" hx-target="#{{ id }}-suggestions" hx-swap="innerHTML"
-           hx-sync="this:replace" hx-indicator="closest .author-row"{% if readonly %} readonly{% endif %}>
+           hx-sync="this:replace" hx-indicator="closest .author-row"{% if readonly %} readonly{% endif %}
+           {{ field_aria(id, errors) | xmlattr }}>
     {% with id = id ~ "-suggestions" %}{% include "_suggestion_list.html" %}{% endwith %}
   </div>
 {% endmacro %}
 <div class="author-row" data-row data-index="{{ index }}">
-  {{ author_input("name", name, "Name") }}
-  {{ author_input("surname", surname, "Surname") }}
+  {{ author_input("name", name, "Name", name_errors) }}
+  {{ author_input("surname", surname, "Surname", surname_errors) }}
   {% if readonly %}
   {% elif first %}
     <button type="submit" class="row-button" name="add_author" value="1" formnovalidate
@@ -30,5 +32,6 @@
     <button type="submit" class="row-button secondary" name="remove_author" value="{{ index }}"
             formnovalidate data-row-remove aria-label="Remove this author" title="Remove this author">−</button>
   {% endif %}
-  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+  {{ field_errors(id_prefix ~ prefix ~ "-name", name_errors) }}
+  {{ field_errors(id_prefix ~ prefix ~ "-surname", surname_errors) }}
 </div>

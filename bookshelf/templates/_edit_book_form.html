@@ -1,4 +1,5 @@
 {# The edit-book form: in the book dialog, on the book page, and the htmx response when it has errors. #}
+{% from "_field_errors.html" import field_errors %}
 {% set action = url_for("main.book", book_id=book.id) %}
 <form id="edit-book-form" class="card" method="post" action="{{ action }}"
       hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML"
@@ -14,7 +15,7 @@
     {# suggest=true gives it a suggestion list (_suggestion_list.html), filled by its hx-* attributes. #}
     {% set id = "edit-book-" ~ f.name %}
     {% set attrs = dict(kwargs, id=id) %}
-    {% if hint %}{% set attrs = dict(attrs, aria_describedby=id ~ "-hint") %}{% endif %}
+    {% set attrs = dict(attrs, **field_aria(id, f.errors, id ~ "-hint" if hint else none)) %}
     {% if suggest %}
       {% set attrs = dict(attrs, role="combobox", aria_autocomplete="list", aria_expanded="false",
                           aria_controls=id ~ "-suggestions", data_suggest=True) %}
@@ -29,7 +30,7 @@
       {{ f(**attrs) }}
     {% endif %}
     {% if hint %}<p id="{{ id }}-hint" class="hint">{{ hint }}</p>{% endif %}
-    {% for error in f.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    {{ field_errors(id, f.errors) }}
   {% endmacro %}
 
   {% with id_prefix = "edit-book-" %}{% include "_author_rows.html" %}{% endwith %}

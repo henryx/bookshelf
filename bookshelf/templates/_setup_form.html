@@ -1,3 +1,4 @@
+{% from "_field_errors.html" import field_errors %}
 <form id="setup-form" class="card" method="post" action="{{ url_for('setup.wizard') }}"
       hx-post="{{ url_for('setup.wizard') }}" hx-target="this" hx-swap="outerHTML"
       hx-indicator="#setup-indicator" hx-disabled-elt="find button">
@@ -8,13 +9,14 @@
 
   <label for="setup-token">Setup token</label>
   {{ form.setup_token(id="setup-token", autocomplete="off", spellcheck="false",
-                      required=True, autofocus=True, aria_describedby="setup-token-hint") }}
+                      required=True, autofocus=True,
+                      **field_aria("setup-token", form.setup_token.errors, "setup-token-hint")) }}
   <p id="setup-token-hint" class="hint">In the app's log, or shown by <code>flask --app bookshelf setup-token</code>.</p>
-  {% for error in form.setup_token.errors %}<p class="error">{{ error }}</p>{% endfor %}
+  {{ field_errors("setup-token", form.setup_token.errors) }}
 
   <label for="email">Admin email</label>
-  {{ form.email(id="email", autocomplete="username", required=True) }}
-  {% for error in form.email.errors %}<p class="error">{{ error }}</p>{% endfor %}
+  {{ form.email(id="email", autocomplete="username", required=True, **field_aria("email", form.email.errors)) }}
+  {{ field_errors("email", form.email.errors) }}
 
   {% include "_new_password_fields.html" %}
 

@@ -4,6 +4,7 @@
    or removes the row. Typing fills the row's suggestion list with matching categories from the server
    (js/suggestions.js sends the text as q). readonly (a picked book in the add-book form): a read-only field and
    no button. #}
+{% from "_field_errors.html" import field_errors %}
 {% set id = id_prefix ~ "categories-" ~ index %}
 <div class="category-row" data-row data-index="{{ index }}">
   <div class="suggest">
@@ -13,7 +14,8 @@
            data-suggest
            hx-get="{{ url_for('suggestions.categories') }}"
            hx-trigger="input changed delay:200ms" hx-target="#{{ id }}-suggestions" hx-swap="innerHTML"
-           hx-sync="this:replace" hx-indicator="closest .category-row"{% if readonly %} readonly{% endif %}>
+           hx-sync="this:replace" hx-indicator="closest .category-row"{% if readonly %} readonly{% endif %}
+           {{ field_aria(id, errors) | xmlattr }}>
     {% with id = id ~ "-suggestions" %}{% include "_suggestion_list.html" %}{% endwith %}
   </div>
   {% if readonly %}
@@ -24,5 +26,5 @@
     <button type="submit" class="row-button secondary" name="remove_category" value="{{ index }}"
             formnovalidate data-row-remove aria-label="Remove this category" title="Remove this category">−</button>
   {% endif %}
-  {% for error in errors %}<p class="error">{{ error }}</p>{% endfor %}
+  {{ field_errors(id, errors) }}
 </div>

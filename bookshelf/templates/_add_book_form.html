@@ -3,6 +3,7 @@
    adding the book goes back to; "" for the catalogue.
    picked: a catalogue book picked from the title or ISBN suggestions. The form then shows it
    read-only and adds it to the user's collection (only the copies can be changed). #}
+{% from "_field_errors.html" import field_errors %}
 {% set picked = picked | default(none) %}
 {% set readonly = picked is not none %}
 {% set new_url = url_for("main.new_book", list=add_list or none) %}
@@ -57,7 +58,7 @@
     {% set f = form[name] %}
     {% set id = "book-" ~ name %}
     {% set attrs = dict(kwargs, id=id, readonly=readonly and locked) %}
-    {% if hint %}{% set attrs = dict(attrs, aria_describedby=id ~ "-hint") %}{% endif %}
+    {% set attrs = dict(attrs, **field_aria(id, f.errors, id ~ "-hint" if hint else none)) %}
     {% if suggest %}
       {% set attrs = dict(attrs, role="combobox", aria_autocomplete="list", aria_expanded="false",
                           aria_controls=id ~ "-suggestions", data_suggest=True) %}
@@ -72,7 +73,7 @@
       {{ f(**attrs) }}
     {% endif %}
     {% if hint %}<p id="{{ id }}-hint" class="hint">{{ hint }}</p>{% endif %}
-    {% for error in f.errors %}<p class="error">{{ error }}</p>{% endfor %}
+    {{ field_errors(id, f.errors) }}
   {% endmacro %}
 
   {# Typing a title or an ISBN lists matching catalogue books under it (js/suggestions.js sends the
