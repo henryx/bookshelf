@@ -3,6 +3,7 @@
 {% block title %}Your collection · Bookshelf{% endblock %}
 {% block hero %}
   {% call hero() %}
+    {% set skip_to = "book-search" %}
     {% include "_topbar.html" %}
     {% include "_book_search.html" %}
   {% endcall %}

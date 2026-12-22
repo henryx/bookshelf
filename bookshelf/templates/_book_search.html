@@ -1,7 +1,7 @@
 {# The search box, order and page size of a book list (list_endpoint: main.index or
    collection.index). Without JavaScript it is a plain GET; with htmx typing or changing
    the order or size reloads only the list, from its first page. #}
-<form class="book-search" role="search" method="get" action="{{ url_for(list_endpoint) }}"
+<form id="book-search" class="book-search" role="search" method="get" action="{{ url_for(list_endpoint) }}"
       hx-get="{{ url_for(list_endpoint) }}"
       hx-trigger="submit, input changed delay:300ms from:#book-search-q, change from:#book-search-sort, change from:#book-search-size"
       hx-target="#book-list" hx-push-url="true" hx-sync="this:replace"

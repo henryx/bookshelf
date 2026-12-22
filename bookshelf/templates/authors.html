@@ -3,10 +3,11 @@
 {% block title %}Authors · Bookshelf{% endblock %}
 {% block hero %}
   {% call hero() %}
+    {% set skip_to = "author-search" %}
     {% include "_topbar.html" %}
     {# Without JavaScript a plain GET; with htmx typing or changing the page size reloads
        only the list, from its first page. #}
-    <form class="book-search" role="search" method="get" action="{{ url_for('authors.index') }}"
+    <form id="author-search" class="book-search" role="search" method="get" action="{{ url_for('authors.index') }}"
           hx-get="{{ url_for('authors.index') }}"
           hx-trigger="submit, input changed delay:300ms from:#author-search-q, change from:#author-search-size"
           hx-target="#author-list" hx-push-url="true" hx-sync="this:replace"

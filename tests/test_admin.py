@@ -286,7 +286,7 @@ def test_users_page_dialogs_are_in_the_page_body(admin_client: FlaskClient):
     """Dialogs must be elements in <main>, e.g. not text inside <title>."""
     html = admin_client.get("/admin/users").get_data(as_text=True)
     title = html[html.index("<title>") : html.index("</title>")]
-    main = html[html.index("<main>") : html.index("</main>")]
+    main = html[html.index("<main ") : html.index("</main>")]
 
     assert "<dialog" not in title
     assert '<dialog id="user-dialog"' in main

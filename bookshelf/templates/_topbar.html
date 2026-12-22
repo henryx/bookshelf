@@ -1,3 +1,6 @@
+{# The skip link (WCAG 2.4.1): the first Tab offers to jump past the top bar, to skip_to
+   (an id: by default <main>, or a page's search, which sits in the hero after the bar). #}
+<a class="skip-link" href="#{{ skip_to | default('main') }}">Skip to content</a>
 <header class="topbar">
   {# The title leads to the first page, the user's collection. #}
   <h1><a href="{{ url_for('collection.index') }}">Bookshelf</a></h1>

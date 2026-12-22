@@ -32,7 +32,7 @@
 <body>
   <div id="error-banner" class="error-banner" role="alert" aria-live="assertive"></div>
   {% block hero %}{% endblock %}
-  <main>
+  <main id="main">
     {% for message in get_flashed_messages() %}
       <p class="flash" role="status">{{ message }}</p>
     {% endfor %}

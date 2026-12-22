@@ -2,6 +2,7 @@
 {% from "_hero.html" import hero %}
 {% block hero %}
   {% call hero(tall=True) %}
+    {% set skip_to = "book-search" %}
     {% include "_topbar.html" %}
     {% include "_book_search.html" %}
   {% endcall %}
