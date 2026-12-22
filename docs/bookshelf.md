@@ -29,8 +29,9 @@ Decisions:
    `SCHEMA_VERSION`, are stamped with the matching revision (see README, "Schema changes").
  - Every response carries security headers: a Content-Security-Policy allowing only the app's own scripts,
    styles, fonts and images (no inline code, no plugins, forms posting only to the app) and forbidding frames,
-   `X-Frame-Options: DENY` for older browsers, `X-Content-Type-Options: nosniff` and
-   `Referrer-Policy: same-origin`. So no page can be framed by another site (clickjacking), and pages must not
+   `X-Frame-Options: DENY` for older browsers, `X-Content-Type-Options: nosniff`,
+   `Referrer-Policy: same-origin` and `Permissions-Policy` (the camera, for the barcode scan, only to the app's own
+   pages; no microphone or geolocation). So no page can be framed by another site (clickjacking), and pages must not
    use inline `<script>`, `<style>` or `style=""`: htmx's own inline indicator styles are turned off
    (`includeIndicatorStyles`), their rules being in `style.css`. HSTS is set by the HTTPS proxy, not the app.
  - The app's JavaScript is plain scripts in `static/js/`, one per feature (errors, dialogs, rows, suggestions,
@@ -39,6 +40,10 @@ Decisions:
    order their listeners run in (`errors.js` first, so a new request clears the error banner before the others
    see it). A new script goes in that list and in the service worker's `PRECACHE`, whose cache name changes
    with it. Every page works without them: each section says what happens without JavaScript.
+ - Accessibility (WCAG): controls have 3:1 contrast against the page in both themes (form fields'
+   `--field-border`, unscored stars); a field's errors have ids its `aria-describedby` names, and the field is
+   `aria-invalid`, so screen readers read them with it, and `js/errors.js` focuses the first invalid field of a
+   form htmx swaps in; the top bar starts with a skip link (see Account menu). Browser tests check the contrast.
  - PWA: `static/manifest.webmanifest` (icons in `static/icons/`) makes the app installable; the service worker
    (`static/sw.js`) is served at `/sw.js`, so its scope is the whole app. Like `/offline`, it needs no login
    and is served before setup is done. The worker goes to the network first, always: the cache is only a

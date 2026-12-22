@@ -4,6 +4,33 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+### Changes
+
+- **Accessibility:**
+  - Form fields and the stars of an unscored book stand out from the page: their outline has at least 3:1
+    contrast in both themes (WCAG 1.4.11; it was about 1.4:1).
+  - A field's errors are tied to it, so screen readers read them with the field (`aria-invalid`,
+    `aria-describedby`), and a form swapped in with errors focuses its first invalid field (WCAG 1.3.1, 4.1.3).
+  - The first Tab on every page with the top bar shows "Skip to content", which jumps past the bar: to the
+    search on the collection, the catalogue and the authors, to the page's content elsewhere (WCAG 2.4.1).
+- **Changing your password:** a wrong current password counts as a failed login for your email and IP, so a
+  stolen session cannot guess it without limit; over the login limits the change is refused (429).
+- **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,
+  no microphone or geolocation.
+- **PostgreSQL:** the schema revision `0006` indexes the foreign keys no primary key serves
+  (`BOOK_AUTHORS.AUTHOR_ID`, `COLLECTION_BOOKS.BOOK_ID`, `LOGIN_FAILURES.ID`), so one author's books, the
+  median scores and deleting a book or a user no longer scan whole tables. Applied by `init-db` as usual; it
+  changes nothing on Firebird, and 1.7.0 still runs on the upgraded database.
+
+### Development
+
+- The browser tests install `pytest-playwright[base-url]`: pytest-base-url's `base_url` fixture replaces
+  pytest-playwright's own, which pytest 10 would no longer accept (`PytestRemovedIn10Warning`).
+- Updated tools: ty 1.5.0, ruff 0.17.8, tox 4.69.1, tox-uv 1.39.3, pytest-xdist 3.9.0; authlib 1.9.12 and
+  psycopg 3.3.10.
+
 ## 1.7.0 (2026-11-25)
 
 ### New
