@@ -287,6 +287,10 @@ Decisions:
  - The menu is a `<details>` element, so it opens and closes without JavaScript; with JavaScript a click elsewhere
    or Escape also closes it.
  - Initials are the first letters of the name and the surname that are given, upper case.
+ - The top bar starts with a "Skip to content" link (WCAG 2.4.1), hidden above the page until the first Tab
+   brings it down. It leads to the page's `<main>`, or on the collection, the catalogue and the authors to their
+   search, which sits in the hero after the bar and would otherwise be skipped too. Pages without the top bar
+   (login, setup, errors) have nothing to skip and no link.
 
 ### Your account
 
