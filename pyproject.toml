@@ -45,7 +45,9 @@ dev = [
     "pip-audit>=2.10.0,<3",
     "testcontainers[postgres]>=4.15.0,<5",
     "tox-uv>=1.37.12,<2",
-    "pytest-playwright>=0.10.0,<0.11",
+    # base-url: pytest-base-url's base_url fixture, instead of pytest-playwright's fallback, a
+    # session-scoped instance method that pytest 10 removes (PytestRemovedIn10Warning).
+    "pytest-playwright[base-url]>=0.10.0,<0.11",
     "pytest-xdist>=3.8,<4",
 ]
 
