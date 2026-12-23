@@ -497,12 +497,12 @@ it, and a test checks that every mapped table and column is in the schema the mi
   meanwhile (adding a book with an author just created, renaming an author). On Firebird, engine events set the
   transaction's parameters: the dialect's own isolation setting calls a method firebird-driver lacks.
 - SQL that the two write differently is a construct of `bookshelf/db/sql.py`, compiled for each:
-  `matches_search`, `starts_with_ci`, `minutes_ago`, `record_key`, `least`. Models use those, never one backend's
+  `book_matches`, `matches_search`, `starts_with_ci`, `minutes_ago`, `record_key`, `least`. Models use those, never one backend's
   own syntax. The book and author list queries put their page in a CTE (`WITH p AS …`), which both run.
 - Searching: on Firebird the title, an author's "name surname" or the ISBN contains the text, as typed. On
   PostgreSQL it is full-text: each word of the text, stemmed by `APP_SEARCH_LANGUAGE`, starts a word of the title
   and the authors' names (in any order: "herbert dune"); ISBNs still contain their digits. The functions
-  `BOOK_MATCHES` and, on PostgreSQL, `SEARCH_MATCHES` hold the conditions (`FUNCTIONS` and `POSTGRESQL_HELPERS`
+  `BOOK_MATCHES` and, on PostgreSQL, `MATCHING_BOOKS` (books) and `SEARCH_MATCHES` (authors) hold the conditions (`FUNCTIONS` and `POSTGRESQL_HELPERS`
   in `bookshelf/db/schema/functions.py`). Suggestions (title, author, publisher, category) start with the text on both.
 - `FirebirdDialect` (`bookshelf/db/engine.py`, URL `firebird+bookshelf://`) fixes what sqlalchemy-firebird gets
   wrong with firebird-driver 2.x: closing (`do_terminate`) and checking (`do_ping`) pooled connections.

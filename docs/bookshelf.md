@@ -699,6 +699,10 @@ Decisions:
  - The search condition lives in one place, the `BOOK_MATCHES` PSQL function (`bookshelf/db/schema/functions.py`, created
    or replaced by `init_db`), called by every list and count query of the catalogue and the collection that has a
    search text or an author. Without either every book matches, so the condition is left out.
+   On PostgreSQL it is `MATCHING_BOOKS`, one query for all the matching books, so the search text is parsed once
+   and not for every book; its `BOOK_MATCHES` is kept only for 1.7.0, still serving while `init-db` runs.
+   A stored `tsvector` with a GIN index would be faster still on large catalogues, but needs triggers on three
+   tables and a rebuild when `APP_SEARCH_LANGUAGE` changes.
  - Each list query also counts the books: with a search by `COUNT(*) OVER ()`, so a page is one scan; without one
    by a subquery, so PostgreSQL can read just the page from the index on the title or the date added. The
    separate count query runs only for a page past the last, to find the last one.
@@ -823,7 +827,7 @@ Decisions:
 
 Technical details:
 
- - The filter is the `AUTHOR_FILTER` argument of `BOOK_MATCHES` (NULL for every book), so the list and count
+ - The filter is the `AUTHOR_FILTER` argument of `BOOK_MATCHES` and `MATCHING_BOOKS` (NULL for every book), so the list and count
    queries are unchanged; `list_books` and `list_collection` take `author_id`, and `author_filter()` in
    `routes/book_lists.py` reads it from a list's query string or form.
  - The book list queries also read each author's ID, for the links: `Author` has an optional `id`, which plays

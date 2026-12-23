@@ -7,7 +7,6 @@ from statistics import median
 from uuid import UUID
 
 from sqlalchemy import (
-    Boolean,
     ColumnElement,
     Select,
     String,
@@ -27,6 +26,7 @@ from bookshelf.db.orm import (
     CollectionBookRow,
     UUIDType,
 )
+from bookshelf.db.sql import book_matches
 from bookshelf.models.books.finding import books_from_rows
 from bookshelf.models.books.isbn import isbn_searches
 from bookshelf.models.books.model import (
@@ -63,7 +63,7 @@ def _matches(search: str, author_id: UUID | None) -> list[ColumnElement[bool]]:
     """
     The search: title, any author's "name surname" or ISBN contains the
     text, ignoring case, and, with `author_id`, only that author's books. The
-    BOOK_MATCHES function (db/schema/functions.py) holds the condition. With
+    book_matches construct (db/sql.py) holds the condition. With
     no text and no author there is none: every book matches, and calling the
     function for each is slow.
     """
@@ -71,7 +71,7 @@ def _matches(search: str, author_id: UUID | None) -> list[ColumnElement[bool]]:
         return []
     isbn, isbn_13 = isbn_searches(search)
     return [
-        func.book_matches(
+        book_matches(
             BookRow.id,
             BookRow.title,
             BookRow.isbn,
@@ -79,7 +79,6 @@ def _matches(search: str, author_id: UUID | None) -> list[ColumnElement[bool]]:
             literal(isbn, String(SEARCH_MAX_LENGTH)),
             literal(isbn_13, String(SEARCH_MAX_LENGTH)),
             literal(author_id, UUIDType),
-            type_=Boolean,
         )
     ]
 

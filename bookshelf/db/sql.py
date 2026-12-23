@@ -18,12 +18,20 @@ from sqlalchemy import (
     func,
     literal,
     literal_column,
+    select,
 )
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.compiler import SQLCompiler
 from sqlalchemy.sql.functions import FunctionElement
 
-__all__ = ["least", "matches_search", "minutes_ago", "record_key", "starts_with_ci"]
+__all__ = [
+    "book_matches",
+    "least",
+    "matches_search",
+    "minutes_ago",
+    "record_key",
+    "starts_with_ci",
+]
 
 # LIKE's escape character in PostgreSQL's patterns.
 _ESCAPE = "\\"
@@ -34,6 +42,19 @@ def _like_text(text: ColumnElement[object]) -> ColumnElement[object]:
     escaped = func.replace(text, _ESCAPE, _ESCAPE * 2)
     escaped = func.replace(escaped, "%", f"{_ESCAPE}%")
     return func.replace(escaped, "_", f"{_ESCAPE}_")
+
+
+class book_matches(FunctionElement[bool]):
+    """
+    The book (`id`, `title`, `isbn`) matches a list's search (`text`, its two
+    ISBN texts, `author_id` or NULL): on Firebird BOOK_MATCHES, called for
+    each book; on PostgreSQL the book is one of MATCHING_BOOKS, a single
+    query for them all (db/schema/functions.py).
+    """
+
+    type = Boolean()
+    inherit_cache = True
+    name = "book_matches"
 
 
 class matches_search(FunctionElement[bool]):
@@ -84,6 +105,20 @@ class least(FunctionElement[int]):
 
 def _arguments[T](element: FunctionElement[T]) -> list[ColumnElement[object]]:
     return list(element.clauses)
+
+
+@compiles(book_matches)
+def _book_matches(element: book_matches, compiler: SQLCompiler, **kw: object) -> str:
+    return compiler.process(func.book_matches(*_arguments(element)), **kw)
+
+
+@compiles(book_matches, "postgresql")
+def _book_matches_postgresql(
+    element: book_matches, compiler: SQLCompiler, **kw: object
+) -> str:
+    book_id, _title, _isbn, *search = _arguments(element)
+    matching = func.matching_books(*search).table_valued("book_id")
+    return compiler.process(book_id.in_(select(matching.c.book_id)), **kw)
 
 
 @compiles(matches_search)

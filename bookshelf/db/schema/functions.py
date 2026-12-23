@@ -24,7 +24,8 @@ FUNCTIONS: dict[str, Sql] = {
     # starts a word of the title or of an author's name and surname, all of
     # them read as one text, after stemming ("running" finds "run"); ISBNs
     # still contain their texts. Its parameters are named apart from the
-    # columns.
+    # columns. This release searches with MATCHING_BOOKS there instead: this
+    # one is kept for 1.7.0, still serving while init_db runs.
     "BOOK_MATCHES": {
         DatabaseBackend.FIREBIRD: """
         CREATE OR ALTER FUNCTION BOOK_MATCHES (
@@ -143,6 +144,48 @@ POSTGRESQL_HELPERS: dict[str, str] = {
         LANGUAGE SQL IMMUTABLE
         AS $$
             SELECT '%' || REPLACE(REPLACE(REPLACE(P_TEXT, '\', '\\'), '%', '\%'), '_', '\_') || '%'
+        $$
+    """,
+    # The books BOOK_MATCHES is true for, found in one query: the search's
+    # configuration and query are made once, not for every book, and only the
+    # author's books are read as text when there is an author.
+    "MATCHING_BOOKS": r"""
+        CREATE OR REPLACE FUNCTION MATCHING_BOOKS (
+            P_SEARCH_TEXT VARCHAR,
+            P_ISBN_TEXT VARCHAR,
+            P_ISBN_13_TEXT VARCHAR,
+            P_AUTHOR_FILTER UUID
+        ) RETURNS TABLE (BOOK_ID UUID)
+        LANGUAGE SQL STABLE
+        AS $$
+            WITH search AS MATERIALIZED (
+                SELECT
+                    SEARCH_CONFIG() AS config,
+                    SEARCH_QUERY(P_SEARCH_TEXT) AS query,
+                    CONTAINS_PATTERN(P_ISBN_TEXT) AS isbn,
+                    CONTAINS_PATTERN(P_ISBN_13_TEXT) AS isbn_13
+            )
+            SELECT b.ID
+            FROM BOOKS b CROSS JOIN search s
+            WHERE (
+                P_AUTHOR_FILTER IS NULL
+                OR b.ID IN (
+                    SELECT fa.BOOK_ID FROM BOOK_AUTHORS fa
+                    WHERE fa.AUTHOR_ID = P_AUTHOR_FILTER
+                )
+            ) AND (
+                s.query IS NULL
+                OR b.ISBN LIKE s.isbn ESCAPE '\'
+                OR b.ISBN LIKE s.isbn_13 ESCAPE '\'
+                OR TO_TSVECTOR(
+                    s.config,
+                    b.TITLE || ' ' || COALESCE((
+                        SELECT STRING_AGG(a.NAME || ' ' || a.SURNAME, ' ')
+                        FROM BOOK_AUTHORS ba JOIN AUTHORS a ON a.ID = ba.AUTHOR_ID
+                        WHERE ba.BOOK_ID = b.ID
+                    ), '')
+                ) @@ s.query
+            )
         $$
     """,
 }

@@ -195,6 +195,34 @@ def test_search_matches_words(db_app, client, search, expected):
     assert _titles(html) == expected
 
 
+@pytest.mark.postgresql
+@pytest.mark.parametrize("list_page", [list_books, list_collection])
+def test_search_text_is_not_parsed_for_every_book(db_app, user, list_page):
+    """PostgreSQL: the search's query is made once, however many the books."""
+    for n in range(10):
+        _add_book(db_app, f"Book {n}", ("Frank Herbert",))
+
+    with db_app.app_context():
+        session = get_session()
+        with raw(session).cursor() as cur:
+            cur.execute(
+                "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID) "
+                "SELECT u.ID, b.ID FROM USERS u CROSS JOIN BOOKS b"
+            )
+            session.commit()
+            cur.execute("SET LOCAL track_functions = 'all'")
+            page = list_page(session, user.id, "herbert")
+            cur.execute(
+                "SELECT COALESCE(SUM(calls), 0) FROM pg_stat_xact_user_functions "
+                "WHERE funcname IN ('search_query', 'book_matches')"
+            )
+            row = cur.fetchone()
+
+    assert page.total == 10
+    assert row is not None
+    assert row[0] == 1
+
+
 def test_search_by_isbn_13_start_that_is_also_a_valid_isbn_10(db_app, client):
     # 9780441174 is a valid ISBN-10 too: the book is still found as typed.
     _add_book(db_app, "Dune Messiah", isbn="9780441174706")
@@ -399,4 +427,6 @@ def test_list_without_a_search_does_not_run_the_search_condition(
     total = 4 if list_page is list_books else 3
     assert (len(page.books), page.total, page.page) == (total - 2, total, 2)
     assert (len(past.books), past.total, past.page) == (total - 2, total, 2)
-    assert not [sql for sql in statements if "book_matches" in sql]
+    assert not [
+        sql for sql in statements if re.search("book_matches|matching_books", sql)
+    ]
