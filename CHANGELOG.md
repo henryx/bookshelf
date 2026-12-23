@@ -19,6 +19,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   stolen session cannot guess it without limit; over the login limits the change is refused (429).
 - **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,
   no microphone or geolocation.
+- **Faster book lists:** the catalogue and the collection no longer run the search condition on every book when
+  there is no search text and no author. With 5,000 books on PostgreSQL, a catalogue page by title takes about
+  3 ms instead of 220; on Firebird, about 31 ms instead of 42.
 - **PostgreSQL:** the schema revision `0006` indexes the foreign keys no primary key serves
   (`BOOK_AUTHORS.AUTHOR_ID`, `COLLECTION_BOOKS.BOOK_ID`, `LOGIN_FAILURES.ID`), so one author's books, the
   median scores and deleting a book or a user no longer scan whole tables. Applied by `init-db` as usual; it

@@ -59,23 +59,29 @@ type _SortKey = (
 )
 
 
-def _matches(search: str, author_id: UUID | None) -> ColumnElement[bool]:
+def _matches(search: str, author_id: UUID | None) -> list[ColumnElement[bool]]:
     """
     The search: title, any author's "name surname" or ISBN contains the
     text, ignoring case, and, with `author_id`, only that author's books. The
-    BOOK_MATCHES function (db/schema/functions.py) holds the condition.
+    BOOK_MATCHES function (db/schema/functions.py) holds the condition. With
+    no text and no author there is none: every book matches, and calling the
+    function for each is slow.
     """
+    if not search and author_id is None:
+        return []
     isbn, isbn_13 = isbn_searches(search)
-    return func.book_matches(
-        BookRow.id,
-        BookRow.title,
-        BookRow.isbn,
-        literal(search, String(SEARCH_MAX_LENGTH)),
-        literal(isbn, String(SEARCH_MAX_LENGTH)),
-        literal(isbn_13, String(SEARCH_MAX_LENGTH)),
-        literal(author_id, UUIDType),
-        type_=Boolean,
-    )
+    return [
+        func.book_matches(
+            BookRow.id,
+            BookRow.title,
+            BookRow.isbn,
+            literal(search, String(SEARCH_MAX_LENGTH)),
+            literal(isbn, String(SEARCH_MAX_LENGTH)),
+            literal(isbn_13, String(SEARCH_MAX_LENGTH)),
+            literal(author_id, UUIDType),
+            type_=Boolean,
+        )
+    ]
 
 
 def _first_author(column: InstrumentedAttribute[str]) -> ScalarSelect[str]:
@@ -135,9 +141,19 @@ def _list_query(
     The query for one page of books at an offset: the page of books (a CTE,
     p), then a row per author, in the page's order and each book's author order, with
     the current user's copies and, last, the number of books matching the
-    search on every page (TOTAL), so the one scan the search needs also
-    counts them. With `collection`, only the books in the user's collection.
+    search on every page (TOTAL). With a search, the one scan it needs also
+    counts them; without, they are counted apart, so an index in the list's
+    order can give the page alone. With `collection`, only the books in the
+    user's collection.
     """
+    matches = _matches(search, author_id)
+    total: ColumnElement[int] = (
+        func.count().over()
+        if matches
+        else _count_query(user_id, search, author_id, collection=collection)
+        .correlate(None)
+        .scalar_subquery()
+    )
 
     def query(offset: int, page_size: int) -> _PageQuery:
         sort_columns = {column.name: column for column in _sort_columns(sort)}
@@ -145,9 +161,9 @@ def _list_query(
             BookRow.id,
             BookRow.title,
             BookRow.publication_year,
-            func.count().over().label("total"),
+            total.label("total"),
             *sort_columns.values(),
-        ).where(_matches(search, author_id))
+        ).where(*matches)
         if collection:
             page_query = (
                 page_query.add_columns(
@@ -216,8 +232,10 @@ def _list_query(
 def _count_query(
     user_id: UUID, search: str, author_id: UUID | None, *, collection: bool
 ) -> Select[int]:
-    """The number of books a list's search matches: only for a page past the last."""
-    query = select(func.count()).select_from(BookRow).where(_matches(search, author_id))
+    """The number of books a list's search matches: for a page past the last, or no search."""
+    query = (
+        select(func.count()).select_from(BookRow).where(*_matches(search, author_id))
+    )
     if collection:
         query = query.join(
             CollectionBookRow, CollectionBookRow.book_id == BookRow.id

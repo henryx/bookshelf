@@ -1,6 +1,7 @@
 """The main page: the book list with search, sorting and pages."""
 
 import re
+from collections.abc import Iterator
 from datetime import date
 from uuid import uuid4
 
@@ -8,9 +9,16 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 from raw_db import raw
+from sqlalchemy import Connection, Engine, event
 
 from bookshelf.db import get_session
-from bookshelf.models.books import PAGE_SIZE, PAGE_SIZES, Sort, list_books
+from bookshelf.models.books import (
+    PAGE_SIZE,
+    PAGE_SIZES,
+    Sort,
+    list_books,
+    list_collection,
+)
 from bookshelf.models.users import User
 
 HTMX = {"HX-Request": "true"}
@@ -346,3 +354,49 @@ def test_list_books_out_of_range_gives_the_last_page_with_its_total(db_app, user
         page = list_books(get_session(), user.id, "book", Sort.ADDED, 7, page_size=2)
 
     assert (len(page.books), page.total, page.page) == (1, 3, 2)
+
+
+@pytest.fixture
+def statements() -> Iterator[list[str]]:
+    """The SQL run during the test, lower case."""
+    run: list[str] = []
+
+    def record(
+        conn: Connection,
+        cursor: object,
+        statement: str,
+        parameters: object,
+        context: object,
+        executemany: bool,
+    ) -> None:
+        run.append(statement.lower())
+
+    event.listen(Engine, "before_cursor_execute", record)
+    yield run
+    event.remove(Engine, "before_cursor_execute", record)
+
+
+@pytest.mark.parametrize("list_page", [list_books, list_collection])
+@pytest.mark.parametrize("sort", Sort)
+def test_list_without_a_search_does_not_run_the_search_condition(
+    db_app, user, statements, list_page, sort
+):
+    for n in range(4):
+        _add_book(db_app, f"Book {n}")
+
+    with db_app.app_context():
+        session = get_session()
+        with raw(session).cursor() as cur:
+            cur.execute(
+                "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID) "
+                "SELECT u.ID, b.ID FROM USERS u CROSS JOIN BOOKS b "
+                "WHERE b.TITLE <> 'Book 3'"
+            )
+        session.commit()
+        page = list_page(session, user.id, " ", sort, 2, page_size=2)
+        past = list_page(session, user.id, "", sort, 7, page_size=2)
+
+    total = 4 if list_page is list_books else 3
+    assert (len(page.books), page.total, page.page) == (total - 2, total, 2)
+    assert (len(past.books), past.total, past.page) == (total - 2, total, 2)
+    assert not [sql for sql in statements if "book_matches" in sql]

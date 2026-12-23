@@ -697,15 +697,17 @@ Decisions:
    Without JavaScript the search is a plain form and the page links are plain links.
  - A page number out of range shows the nearest page.
  - The search condition lives in one place, the `BOOK_MATCHES` PSQL function (`bookshelf/db/schema/functions.py`, created
-   or replaced by `init_db`), called by every list and count query of the catalogue and the collection.
- - Each list query also counts the books matching the search (`COUNT(*) OVER ()`), so a page is one scan. The
+   or replaced by `init_db`), called by every list and count query of the catalogue and the collection that has a
+   search text or an author. Without either every book matches, so the condition is left out.
+ - Each list query also counts the books: with a search by `COUNT(*) OVER ()`, so a page is one scan; without one
+   by a subquery, so PostgreSQL can read just the page from the index on the title or the date added. The
    separate count query runs only for a page past the last, to find the last one.
 
 Known limitations:
 
  - The search looks for the text anywhere in titles, ISBNs and author names (`CONTAINING`), which no index can
-   serve: every page reads every book (in the collection, every book of the user). That is fine for a personal or
-   family library; tens of thousands of books would need another kind of search.
+   serve: every page of a search reads every book (in the collection, every book of the user). That
+   is fine for a personal or family library; tens of thousands of books would need another kind of search.
 
 ## Your collection
 
