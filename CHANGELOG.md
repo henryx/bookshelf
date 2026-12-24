@@ -4,7 +4,7 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
-## Unreleased
+## 1.10.0 (2026-12-24)
 
 **From 1.8.0 or older, upgrade to 1.9.0 first** (and from 1.7.0 or older, to 1.8.0 before that): 1.8.0 still uses the
 table dropped here, so deleting a catalogue book would fail in it while this release's `init-db` runs, and after
