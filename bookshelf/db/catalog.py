@@ -16,8 +16,10 @@ __all__ = [
     "column_type",
     "constraint_exists",
     "domain_exists",
+    "function_exists",
     "index_exists",
     "table_exists",
+    "trigger_exists",
 ]
 
 
@@ -131,6 +133,41 @@ def index_exists(conn: Connection, name: str) -> bool:
             DatabaseBackend.POSTGRESQL: text(
                 "SELECT 1 FROM pg_catalog.pg_indexes "
                 "WHERE schemaname = current_schema() AND indexname = :name"
+            ),
+        },
+        name=name,
+    )
+
+
+def function_exists(conn: Connection, name: str) -> bool:
+    return _exists(
+        conn,
+        {
+            DatabaseBackend.FIREBIRD: text(
+                "SELECT 1 FROM RDB$FUNCTIONS WHERE RDB$FUNCTION_NAME = :name"
+            ),
+            DatabaseBackend.POSTGRESQL: text(
+                "SELECT 1 FROM pg_catalog.pg_proc p "
+                "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname = current_schema() AND p.proname = :name"
+            ),
+        },
+        name=name,
+    )
+
+
+def trigger_exists(conn: Connection, name: str) -> bool:
+    return _exists(
+        conn,
+        {
+            DatabaseBackend.FIREBIRD: text(
+                "SELECT 1 FROM RDB$TRIGGERS WHERE RDB$TRIGGER_NAME = :name"
+            ),
+            DatabaseBackend.POSTGRESQL: text(
+                "SELECT 1 FROM pg_catalog.pg_trigger t "
+                "JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid "
+                "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+                "WHERE n.nspname = current_schema() AND t.tgname = :name"
             ),
         },
         name=name,

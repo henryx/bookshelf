@@ -23,6 +23,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   stolen session cannot guess it without limit; over the login limits the change is refused (429).
 - **Setup wizard:** only the first wrong setup token in each process is logged as a warning, the others at debug
   level, so guessing cannot flood the log.
+- **Schema for linked collections:** the schema revision `0008` adds the tables of collections that several users
+  can share, filled from today's collections and kept up to date by triggers. Applied by `init-db` as usual;
+  nothing changes for users yet, and 1.7.0 still runs on the upgraded database.
 - **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,
   no microphone or geolocation.
 - **Faster book lists:** the catalogue and the collection no longer run the search condition on every book when

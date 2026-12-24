@@ -170,6 +170,7 @@ def _assert_complete_schema(conn: RawConnection) -> None:
         "AUTH_METHOD",
         "GOOGLE_SUBJECT",
         "LAST_LOGIN_AT",
+        "COLLECTION_ID",
     ]
     assert _domain(conn, "USERS", "ID") == "UUID"
     assert _nullable(conn, "USERS", "PASSWORD_HASH")
@@ -187,7 +188,13 @@ def _assert_complete_schema(conn: RawConnection) -> None:
         "CHK_USERS_AUTH_METHOD": "CHECK",
         "CHK_USERS_CREDENTIALS": "CHECK",
         "UQ_USERS_GOOGLE_SUBJECT": "UNIQUE",
+        "FK_USERS_COLLECTION": "FOREIGN KEY",
     }
+    assert _reference(conn, "FK_USERS_COLLECTION") == (
+        "COLLECTION_ID",
+        "COLLECTIONS",
+        "RESTRICT",
+    )
 
     assert _columns(conn, "LOGIN_FAILURES") == [
         "ID",
@@ -298,6 +305,37 @@ def _assert_complete_schema(conn: RawConnection) -> None:
         "BOOKS",
         "RESTRICT",
     )
+
+    assert _columns(conn, "COLLECTIONS") == ["ID", "CREATED_AT"]
+    assert _constraints(conn, "COLLECTIONS") == {"PK_COLLECTIONS": "PRIMARY KEY"}
+
+    assert _columns(conn, "COLLECTION_ITEMS") == ["COLLECTION_ID", "BOOK_ID", "COPIES"]
+    assert _constraints(conn, "COLLECTION_ITEMS") == {
+        "PK_COLLECTION_ITEMS": "PRIMARY KEY",
+        "CHK_COLLECTION_ITEMS_COPIES": "CHECK",
+        "FK_COLLECTION_ITEMS_COLLECTION": "FOREIGN KEY",
+        "FK_COLLECTION_ITEMS_BOOK": "FOREIGN KEY",
+    }
+    assert _reference(conn, "FK_COLLECTION_ITEMS_COLLECTION") == (
+        "COLLECTION_ID",
+        "COLLECTIONS",
+        "CASCADE",
+    )
+    assert _reference(conn, "FK_COLLECTION_ITEMS_BOOK") == (
+        "BOOK_ID",
+        "BOOKS",
+        "RESTRICT",
+    )
+
+    assert _columns(conn, "USER_BOOKS") == ["USER_ID", "BOOK_ID", "IS_READ", "SCORE"]
+    assert _constraints(conn, "USER_BOOKS") == {
+        "PK_USER_BOOKS": "PRIMARY KEY",
+        "CHK_USER_BOOKS_SCORE": "CHECK",
+        "FK_USER_BOOKS_USER": "FOREIGN KEY",
+        "FK_USER_BOOKS_BOOK": "FOREIGN KEY",
+    }
+    assert _reference(conn, "FK_USER_BOOKS_USER") == ("USER_ID", "USERS", "CASCADE")
+    assert _reference(conn, "FK_USER_BOOKS_BOOK") == ("BOOK_ID", "BOOKS", "CASCADE")
 
     assert _function_arguments(conn, "BOOK_MATCHES") == [
         "BOOK_ID",

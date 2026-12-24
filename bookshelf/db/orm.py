@@ -36,9 +36,12 @@ __all__ = [
     "BookCategoryRow",
     "BookRow",
     "CollectionBookRow",
+    "CollectionItemRow",
+    "CollectionRow",
     "LoginFailureRow",
     "SettingRow",
     "UUIDType",
+    "UserBookRow",
     "UserRow",
     "UserSessionRow",
 ]
@@ -80,6 +83,17 @@ class Base(DeclarativeBase):
     pass
 
 
+class CollectionRow(Base):
+    """The books one user has, or several share (UserRow.collection_id)."""
+
+    __tablename__ = "collections"
+
+    id: Mapped[UUID] = mapped_column(UUIDType, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        server_default=func.current_timestamp()
+    )
+
+
 class UserRow(Base):
     __tablename__ = "users"
 
@@ -94,6 +108,10 @@ class UserRow(Base):
     google_subject: Mapped[str | None] = mapped_column(String(255))
     # UTC, NULL until the first login.
     last_login_at: Mapped[datetime | None]
+    # Never None: a trigger gives a new user one of their own (revision 0008).
+    collection_id: Mapped[UUID | None] = mapped_column(
+        UUIDType, ForeignKey("collections.id")
+    )
 
 
 class UserSessionRow(Base):
@@ -179,6 +197,11 @@ class BookCategoryRow(Base):
 
 
 class CollectionBookRow(Base):
+    """
+    A book in a user's collection. Triggers copy its changes to
+    CollectionItemRow and UserBookRow, which will replace it (revision 0008).
+    """
+
     __tablename__ = "collection_books"
 
     user_id: Mapped[UUID] = mapped_column(
@@ -190,6 +213,36 @@ class CollectionBookRow(Base):
     copies: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))
     is_read: Mapped[bool] = mapped_column(Boolean, server_default=text("FALSE"))
     # The user's score of the book, 1 to 5; None until they score it.
+    score: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class CollectionItemRow(Base):
+    """A book in a collection, the same for all its users."""
+
+    __tablename__ = "collection_items"
+
+    collection_id: Mapped[UUID] = mapped_column(
+        UUIDType, ForeignKey("collections.id"), primary_key=True
+    )
+    book_id: Mapped[UUID] = mapped_column(
+        UUIDType, ForeignKey("books.id"), primary_key=True
+    )
+    copies: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))
+
+
+class UserBookRow(Base):
+    """Whether a user has read a book of their collection, and their score of it."""
+
+    __tablename__ = "user_books"
+
+    user_id: Mapped[UUID] = mapped_column(
+        UUIDType, ForeignKey("users.id"), primary_key=True
+    )
+    book_id: Mapped[UUID] = mapped_column(
+        UUIDType, ForeignKey("books.id"), primary_key=True
+    )
+    is_read: Mapped[bool] = mapped_column(Boolean, server_default=text("FALSE"))
+    # 1 to 5; None until they score it.
     score: Mapped[int | None] = mapped_column(SmallInteger)
 
 
