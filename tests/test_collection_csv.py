@@ -420,6 +420,17 @@ def test_import_refuses_too_many_rows(db_app, user, monkeypatch):
     assert _collection(db_app, user) == []
 
 
+def test_import_limit_is_per_file(db_app, user, monkeypatch):
+    """A user may import several files, each at the limit."""
+    monkeypatch.setattr("bookshelf.models.collection_csv.importing.MAX_ROWS", 2)
+
+    first = _import(db_app, user, "title\nA\nB\n")
+    second = _import(db_app, user, "title\nC\nD\n")
+
+    assert (first.created, second.created) == (2, 2)
+    assert [title for title, _, _ in _collection(db_app, user)] == ["A", "B", "C", "D"]
+
+
 # Routes
 
 

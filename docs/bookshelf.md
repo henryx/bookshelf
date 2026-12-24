@@ -345,6 +345,7 @@ Decisions:
    empty, copies 1, not read and no score). Other columns are ignored, and named in the import's summary ("Ignored 2
    columns: colour, shelf.") so that a misspelt one is noticed. A repeated column, an empty file, a file that is
    not UTF-8 or not CSV, or one with more than 1000 books refuses the whole file. Blank rows are skipped.
+   The 1000 are per file: a longer list goes in as several imports, with no cap on their total.
  - Each row matches a catalogue book: by ISBN when it has one (ISBN-10 converted); without one, by title and
    authors, ignoring case and the authors' order (the oldest such book). Authors are compared by full name
    ("Name Surname"), so an exported "Ursula K. Le Guin" still matches the book whose author has the surname
