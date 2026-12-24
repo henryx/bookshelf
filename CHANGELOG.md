@@ -4,7 +4,7 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
-## Unreleased
+## 1.9.0 (2026-12-24)
 
 **From 1.7.0 or older, upgrade to 1.8.0 first**: 1.7.0 still keeps collections in `COLLECTION_BOOKS`, so what it
 writes while this release's `init-db` runs would be lost.
