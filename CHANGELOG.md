@@ -4,14 +4,17 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
-## Unreleased
+## 1.8.0 (2026-12-24)
 
-### Changes
+### New
 
 - **Linked collections:** several users can share one collection, such as a household's shelf: all of them add and
   remove its books and change their copies, each with their own read marks and scores. An admin links a user to
   another's collection, merging their books into it, or unlinks them, in the user's details. The collection page
   names who else shares it.
+
+### Changes
+
 - **Accessibility:**
   - Form fields and the stars of an unscored book stand out from the page: their outline has at least 3:1
     contrast in both themes (WCAG 1.4.11; it was about 1.4:1).
@@ -28,9 +31,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 - **Setup wizard:** only the first wrong setup token in each process is logged as a warning, the others at debug
   level, so guessing cannot flood the log.
 - **Schema for linked collections:** the schema revision `0008` adds the tables of collections that several users
-  can share, filled from today's collections, and the app now uses them. Applied by `init-db` as usual. 1.7.0 still runs on the upgraded database, and what it writes is copied to the
-  new tables, but not the other way: it does not show what this release changes in a collection, and **going back to
-  1.7.0 loses those changes**.
+  can share, filled from today's collections, and the app now uses them. Applied by `init-db` as usual. 1.7.0
+  still runs on the upgraded database, and what it writes is copied to the new tables, but not the other way: it
+  does not show what this release changes in a collection, and **going back to 1.7.0 loses those changes**.
 - **Copying a collection:** copied books start without a score, as they already started unread: both are each
   user's own.
 - **Changes at the same moment:** on Firebird, two changes to the same book of a collection at once no longer fail
