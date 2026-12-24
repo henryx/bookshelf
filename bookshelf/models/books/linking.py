@@ -1,8 +1,10 @@
 """Linking users to one collection, and unlinking them."""
 
+import logging
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, exists, func, insert, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from bookshelf.config import DatabaseBackend
@@ -11,8 +13,10 @@ from bookshelf.db import (
     execute_change,
     is_foreign_key_violation,
     is_unique_violation,
+    is_update_conflict,
     read_committed,
     retry_after_concurrent_change,
+    try_change,
 )
 from bookshelf.db.orm import CollectionItemRow, CollectionRow, UserBookRow, UserRow
 from bookshelf.models.books.entries import (
@@ -22,7 +26,9 @@ from bookshelf.models.books.entries import (
 )
 from bookshelf.models.books.model import AlreadyLinkedError, CopiedCollection
 
-__all__ = ["link_collection", "unlink_collection"]
+__all__ = ["delete_unused_collections", "link_collection", "unlink_collection"]
+
+logger = logging.getLogger(__name__)
 
 
 def link_collection(
@@ -100,6 +106,35 @@ def unlink_collection(session: Session, user_id: UUID) -> bool:
         return True
 
     return retry_after_concurrent_change(unlink, also=_is_meanwhile)
+
+
+def delete_unused_collections(session: Session) -> int:
+    """
+    Delete the collections no user has, and return how many: one can be left
+    when its last two users leave at the same instant, and its books could
+    then not be deleted from the catalogue. One given to a user at this
+    moment is kept: the database refuses to delete it.
+    """
+    unused = ~exists().where(UserRow.collection_id == CollectionRow.id)
+    deleted = 0
+    with read_committed(session):
+        for collection_id in session.scalars(
+            select(CollectionRow.id).where(unused)
+        ).all():
+            try:
+                deleted += try_change(
+                    session,
+                    # Its COLLECTION_ITEMS rows go with it (ON DELETE CASCADE).
+                    delete(CollectionRow).where(
+                        CollectionRow.id == collection_id, unused
+                    ),
+                ).rowcount
+            except DBAPIError as e:
+                if not is_foreign_key_violation(e) and not is_update_conflict(e):
+                    raise
+                logger.info("Collection %s changed meanwhile: kept", collection_id)
+        session.commit()
+    return deleted
 
 
 def _is_meanwhile(error: BaseException) -> bool:

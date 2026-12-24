@@ -4,6 +4,19 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+**From 1.7.0 or older, upgrade to 1.8.0 first**: 1.7.0 still keeps collections in `COLLECTION_BOOKS`, so what it
+writes while this release's `init-db` runs would be lost.
+
+### Changes
+
+- **Old collections table:** the schema revision `0009` empties `COLLECTION_BOOKS`, which 1.8.0 replaced, and makes
+  `USERS.COLLECTION_ID` `NOT NULL`. Applied by `init-db` as usual; 1.8.0 still runs on the upgraded database. A
+  later release drops the table.
+- **Collections with no user:** `init-db` deletes any left when the last two users of a shared collection leave it at
+  the same instant; until now their books could not be deleted from the catalogue.
+
 ## 1.8.0 (2026-12-24)
 
 ### New

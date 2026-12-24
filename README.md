@@ -179,7 +179,7 @@ characters long (12 by default).
 
 | Command | What it does |
 |---|---|
-| `init-db` | Create or upgrade the schema (the migrations), and create or replace the functions (safe to rerun) |
+| `init-db` | Create or upgrade the schema (the migrations), create or replace the functions, and delete collections left with no user (safe to rerun) |
 | `prune-login-failures` | Delete failed logins older than `APP_LOGIN_BLOCK_MINUTES` (run periodically, e.g. hourly from cron) |
 | `setup-token` | Show the token the setup wizard asks for |
 | `create-admin EMAIL` | Create the first admin (refused once any admin exists) |
@@ -412,13 +412,15 @@ it, and a test checks that every mapped table and column is in the schema the mi
   that Firebird makes itself (`BOOK_AUTHORS.AUTHOR_ID`, `COLLECTION_BOOKS.BOOK_ID`, `LOGIN_FAILURES.ID`), and
   changes nothing on Firebird; `0007` adds `USER_SESSIONS`, the logins still open, which logging out ends;
   `0008` adds the tables of collections users can share (`COLLECTIONS`, `COLLECTION_ITEMS`, `USER_BOOKS` and
-  `USERS.COLLECTION_ID`), filled from `COLLECTION_BOOKS` and kept up to date with it by triggers, one way only.
+  `USERS.COLLECTION_ID`), filled from `COLLECTION_BOOKS` and kept up to date with it by triggers, one way only;
+  `0009` empties `COLLECTION_BOOKS`, unused since 1.8.0, drops the trigger that copied it, and makes
+  `USERS.COLLECTION_ID` `NOT NULL`.
   The same DDL runs on PostgreSQL, but for what `POSTGRESQL_COLLATIONS` and `POSTGRESQL_INDEXES` replace (a
   `UNICODE_CI` collation instead of the `UUID` domain, PostgreSQL having a UUID type; the descending index's
   syntax). A `SchemaChange`'s SQL can be one statement for both or one per backend (`bookshelf/db/changes.py`),
   and `bookshelf/db/catalog.py` looks objects up in either's catalog.
   Every schema change since is a new revision; never change a released one. Make one with
-  `uv run alembic revision -m "what it does" --rev-id 0009` (numbered in order), from `script.py.mako`.
+  `uv run alembic revision -m "what it does" --rev-id 0010` (numbered in order), from `script.py.mako`.
 - **Guarded changes.** A revision is a list of `SchemaChange`s (`bookshelf/db/changes.py`): each has a check
   (`bookshelf/db/catalog.py`: does the column or constraint exist?), the DDL applying it and the DDL undoing it,
   and commits on its own. `upgrade` applies them in order, skipping those already made; `downgrade` undoes them in

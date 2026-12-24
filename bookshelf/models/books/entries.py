@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 
-def collection_of(user_id: UUID) -> ScalarSelect[UUID | None]:
+def collection_of(user_id: UUID) -> ScalarSelect[UUID]:
     """The user's collection, which others may share."""
     return select(UserRow.collection_id).where(UserRow.id == user_id).scalar_subquery()
 
@@ -52,7 +52,7 @@ def users_own(
     return and_(UserBookRow.book_id == book_id, UserBookRow.user_id == user_id)
 
 
-def members(collection_id: ColumnElement[UUID | None]) -> Select[UUID]:
+def members(collection_id: ColumnElement[UUID]) -> Select[UUID]:
     """The IDs of the users who share a collection."""
     return select(UserRow.id).where(UserRow.collection_id == collection_id)
 

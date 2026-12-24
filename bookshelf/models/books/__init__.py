@@ -27,7 +27,11 @@ from bookshelf.models.books.isbn import (
     issue_of,
     normalise_isbn,
 )
-from bookshelf.models.books.linking import link_collection, unlink_collection
+from bookshelf.models.books.linking import (
+    delete_unused_collections,
+    link_collection,
+    unlink_collection,
+)
 from bookshelf.models.books.links import unique_authors, unique_categories
 from bookshelf.models.books.listing import list_books, list_collection
 from bookshelf.models.books.lookup import BookLookupError, FoundBook, look_up_isbn
@@ -100,6 +104,7 @@ __all__ = [
     "code_label",
     "copy_collection",
     "delete_book",
+    "delete_unused_collections",
     "find_book",
     "find_book_by_isbn",
     "find_book_details",

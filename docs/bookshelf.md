@@ -755,8 +755,10 @@ Decisions:
    books, those they brought included, stay with the others. The last user of a collection keeps it.
  - A book added to a collection, or removed from it, while its user is being linked is neither lost nor brought
    back: whichever comes second waits for the other, and runs again when the database refuses it.
- - `COLLECTION_BOOKS` held all this up to 1.7.0. Nothing reads it any more; it stays so that 1.7.0 can serve while
-   the schema is upgraded (revision `0008`). 1.9.0 will empty it and 1.10.0 drop it, not 1.9.0: deleting a
+ - Two users leaving a collection at the same instant, one of them deleted, can leave it with no user, and its books
+   could not be deleted from the catalogue: every `init-db` deletes such collections (`delete_unused_collections`).
+ - `COLLECTION_BOOKS` held all this up to 1.7.0. Revision `0009` (1.9.0) empties it and drops the trigger copying it
+   to the new tables, so 1.7.0 has to be upgraded to 1.8.0 first. 1.10.0 will drop it, not 1.9.0: deleting a
    catalogue book in 1.8.0 still deletes the book's rows from it.
  - The collection has its own page; the main page stays the whole catalogue.
  - The collection is the first page: logging in, finishing the first-run wizard, the top bar's title and the

@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, exists, insert, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,6 @@ from bookshelf.db import (
 from bookshelf.db.orm import (
     BookCategoryRow,
     BookRow,
-    CollectionBookRow,
     CollectionItemRow,
 )
 from bookshelf.models.books.entries import collection_of, save_user_book
@@ -222,15 +221,6 @@ def _delete_book(session: Session, book_id: UUID) -> DeletedBook:
         if title is None:
             raise UnknownBookError(book_id)
         authors = author_ids(session, book_id)
-        # The rows collections had before 1.8.0, which nothing else deletes:
-        # a book in no collection any more may still have some.
-        execute_change(
-            session,
-            delete(CollectionBookRow).where(
-                CollectionBookRow.book_id == book_id,
-                ~exists().where(CollectionItemRow.book_id == book_id),
-            ),
-        )
         try:
             # Its BOOK_AUTHORS and BOOK_CATEGORIES rows go with it (ON DELETE CASCADE).
             result = try_change(session, delete(BookRow).where(BookRow.id == book_id))

@@ -13,7 +13,6 @@ from bookshelf.models.books import (
     add_book,
     add_to_collection,
     copy_collection,
-    delete_book,
     find_book,
     find_book_details,
     list_books,
@@ -207,38 +206,3 @@ def test_replacing_a_shared_collection_clears_everyones_read_and_score(
         copy_collection(get_session(), carl.id, bob.id, CopyMode.REPLACE)
 
     assert _collection(db_app, ann) == [("Dune", 7, False, None)]
-
-
-# Rows left in COLLECTION_BOOKS by releases before 1.8.0
-
-
-@pytest.fixture
-def old_book(db_app: Flask, carl: User) -> UUID:
-    """A book added to Carl's collection by the previous release."""
-    with db_app.app_context():
-        session = get_session()
-        emma = add_book(session, carl.id, NewBook("Emma"))
-        remove_from_collection(session, carl.id, emma)
-        with raw(session).cursor() as cur:
-            cur.execute(
-                "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID, COPIES) "
-                "VALUES (?, ?, 3)",
-                (carl.id, emma),
-            )
-        session.commit()
-    return emma
-
-
-def test_a_book_added_by_the_previous_release_is_there(db_app, carl, old_book):
-    assert _collection(db_app, carl) == [("Emma", 3, False, None)]
-
-
-def test_a_book_the_previous_release_added_can_be_deleted_once_removed(
-    db_app, carl, old_book
-):
-    with db_app.app_context():
-        session = get_session()
-        remove_from_collection(session, carl.id, old_book)
-        delete_book(session, old_book)
-
-        assert find_book_details(session, old_book) is None

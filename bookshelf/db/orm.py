@@ -35,7 +35,6 @@ __all__ = [
     "BookAuthorRow",
     "BookCategoryRow",
     "BookRow",
-    "CollectionBookRow",
     "CollectionItemRow",
     "CollectionRow",
     "LoginFailureRow",
@@ -108,10 +107,8 @@ class UserRow(Base):
     google_subject: Mapped[str | None] = mapped_column(String(255))
     # UTC, NULL until the first login.
     last_login_at: Mapped[datetime | None]
-    # Never None: a trigger gives a new user one of their own (revision 0008).
-    collection_id: Mapped[UUID | None] = mapped_column(
-        UUIDType, ForeignKey("collections.id")
-    )
+    # A trigger gives a new user one of their own (revision 0008).
+    collection_id: Mapped[UUID] = mapped_column(UUIDType, ForeignKey("collections.id"))
 
 
 class UserSessionRow(Base):
@@ -194,27 +191,6 @@ class BookCategoryRow(Base):
         UUIDType, ForeignKey("books.id"), primary_key=True
     )
     category: Mapped[str] = mapped_column(String(64), primary_key=True)
-
-
-class CollectionBookRow(Base):
-    """
-    A book in a user's collection, as releases before 1.8.0 store it: while
-    they still serve, triggers copy what they write to CollectionItemRow and
-    UserBookRow, which replace it (revision 0008).
-    """
-
-    __tablename__ = "collection_books"
-
-    user_id: Mapped[UUID] = mapped_column(
-        UUIDType, ForeignKey("users.id"), primary_key=True
-    )
-    book_id: Mapped[UUID] = mapped_column(
-        UUIDType, ForeignKey("books.id"), primary_key=True
-    )
-    copies: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))
-    is_read: Mapped[bool] = mapped_column(Boolean, server_default=text("FALSE"))
-    # The user's score of the book, 1 to 5; None until they score it.
-    score: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class CollectionItemRow(Base):

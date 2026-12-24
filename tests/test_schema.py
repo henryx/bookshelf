@@ -178,6 +178,7 @@ def _assert_complete_schema(conn: RawConnection) -> None:
     assert _nullable(conn, "USERS", "SURNAME")
     assert _nullable(conn, "USERS", "GOOGLE_SUBJECT")
     assert _nullable(conn, "USERS", "LAST_LOGIN_AT")
+    assert not _nullable(conn, "USERS", "COLLECTION_ID")
     assert _constraints(conn, "USERS") == {
         "PK_USERS": "PRIMARY KEY",
         "UQ_USERS_EMAIL": "UNIQUE",

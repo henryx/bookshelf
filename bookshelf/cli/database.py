@@ -6,6 +6,7 @@ from flask.cli import with_appcontext
 
 from bookshelf.db import get_engine, get_session
 from bookshelf.db.schema import init_db
+from bookshelf.models.books import delete_unused_collections
 from bookshelf.models.users import prune_login_failures
 
 __all__ = ["init_db_command", "prune_login_failures_command"]
@@ -14,8 +15,13 @@ __all__ = ["init_db_command", "prune_login_failures_command"]
 @click.command("init-db")
 @with_appcontext
 def init_db_command() -> None:
-    """Create missing database tables, columns, constraints and indexes."""
+    """
+    Create missing database tables, columns, constraints and indexes, and
+    delete collections left with no user.
+    """
     init_db(get_engine(), search_language=current_app.config["SEARCH_LANGUAGE"])
+    if deleted := delete_unused_collections(get_session()):
+        current_app.logger.info("Deleted %d collections with no user", deleted)
     click.echo("Database initialised.")
 
 

@@ -15,6 +15,8 @@ from bookshelf.models.books import (
     NewBook,
     add_book,
     add_to_collection,
+    delete_book,
+    delete_unused_collections,
     link_collection,
     list_books,
     list_collection,
@@ -213,6 +215,51 @@ def test_deleting_an_unlinked_user_deletes_their_collection(db_app, ann, bob, du
         delete_user(get_session(), bob)
 
     assert _count(db_app, "COLLECTIONS") == 1
+
+
+# Collections left with no user
+
+
+@pytest.fixture
+def unused(db_app: Flask, dune: UUID, emma: UUID) -> UUID:
+    """A collection no user has, with Emma in it."""
+    collection = uuid4()
+    with db_app.app_context():
+        conn = raw(get_session())
+        _run(conn, "INSERT INTO COLLECTIONS (ID) VALUES (?)", collection)
+        _run(
+            conn,
+            "INSERT INTO COLLECTION_ITEMS (COLLECTION_ID, BOOK_ID) VALUES (?, ?)",
+            collection,
+            emma,
+        )
+        conn.commit()
+    return collection
+
+
+def test_init_db_deletes_a_collection_with_no_user(db_app, ann, bob, emma, unused):
+    rv = db_app.test_cli_runner().invoke(args=["init-db"])
+
+    assert rv.exit_code == 0, rv.output
+    assert _count(db_app, "COLLECTIONS") == 2
+    assert _collection(db_app, ann) == [("Dune", 2, True, None)]
+    assert _collection(db_app, bob) == [("Dune", 3, False, 5), ("Emma", 1, True, 4)]
+    with db_app.app_context():
+        session = get_session()
+        assert delete_unused_collections(session) == 0
+        remove_from_collection(session, bob.id, emma)
+        delete_book(session, emma)
+
+
+def test_a_collection_given_to_a_user_meanwhile_is_kept(
+    db_app, carl, unused, other_conn, race
+):
+    _run(other_conn, "UPDATE USERS SET COLLECTION_ID = ? WHERE ID = ?", unused, carl.id)
+
+    # Carl's old collection still looks used: left for the next run.
+    assert race(delete_unused_collections, "DELETE FROM COLLECTIONS") == 0
+
+    assert _collection(db_app, carl) == [("Emma", 1, False, None)]
 
 
 # At the same moment as another change, not yet committed (other_conn's)
