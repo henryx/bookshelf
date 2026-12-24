@@ -15,6 +15,10 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
     `aria-describedby`), and a form swapped in with errors focuses its first invalid field (WCAG 1.3.1, 4.1.3).
   - The first Tab on every page with the top bar shows "Skip to content", which jumps past the bar: to the
     search on the collection, the catalogue and the authors, to the page's content elsewhere (WCAG 2.4.1).
+- **Logging out ends the session on the server:** a copy of the login cookies no longer works after logging out,
+  nor more than 30 days after the login; until now it did until the password changed. Other devices stay logged
+  in. The schema revision `0007` adds the `USER_SESSIONS` table for it, applied by `init-db` as usual; 1.7.0 still
+  runs on the upgraded database. **Everyone has to log in once more after the upgrade.**
 - **Changing your password:** a wrong current password counts as a failed login for your email and IP, so a
   stolen session cannot guess it without limit; over the login limits the change is refused (429).
 - **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,

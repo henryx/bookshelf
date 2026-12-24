@@ -9,7 +9,7 @@ from flask import (
     request,
     url_for,
 )
-from flask_login import current_user, login_required, login_user
+from flask_login import current_user, login_required
 from werkzeug.wrappers import Response as BaseResponse
 
 from bookshelf.db import get_session
@@ -30,6 +30,7 @@ from bookshelf.models.users import (
 from bookshelf.routes import htmx_redirect, is_htmx
 from bookshelf.routes.auth import TOO_MANY_ATTEMPTS
 from bookshelf.routes.forms import AccountForm, ImportForm
+from bookshelf.routes.sessions import log_in
 
 __all__ = ["account_route"]
 
@@ -118,7 +119,7 @@ def account() -> BaseResponse | str | tuple[str, int]:
     # The new password invalidates this session too: issue a fresh one (unless
     # the account was deleted meanwhile, which ends the session anyway).
     if password is not None and (renewed := find_by_id(session, user.id)) is not None:
-        login_user(renewed, remember=True)
+        log_in(renewed)
     flash("Your account was saved.")
     return htmx_redirect(url_for("account.account"))
 

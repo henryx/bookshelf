@@ -1,6 +1,5 @@
 """Finding and listing users."""
 
-import hmac
 from uuid import UUID
 
 from sqlalchemy import Select, select
@@ -32,22 +31,6 @@ def fetch_user(session: Session, query: Select[UserRow]) -> User | None:
 
 def find_by_id(session: Session, user_id: UUID) -> User | None:
     return fetch_user(session, select(UserRow).where(UserRow.id == user_id))
-
-
-def find_by_session_id(session: Session, session_id: str) -> User | None:
-    """
-    Return the user a session ID belongs to, or None if it is malformed or
-    stale (the password changed since it was issued).
-    """
-    raw_id, _, _ = session_id.partition(":")
-    try:
-        user_id = UUID(raw_id)
-    except ValueError:
-        return None
-    user = find_by_id(session, user_id)
-    if user is None or not hmac.compare_digest(user.get_id(), session_id):
-        return None
-    return user
 
 
 def find_by_email(session: Session, email: str) -> User | None:

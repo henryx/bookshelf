@@ -40,6 +40,7 @@ __all__ = [
     "SettingRow",
     "UUIDType",
     "UserRow",
+    "UserSessionRow",
 ]
 
 
@@ -93,6 +94,17 @@ class UserRow(Base):
     google_subject: Mapped[str | None] = mapped_column(String(255))
     # UTC, NULL until the first login.
     last_login_at: Mapped[datetime | None]
+
+
+class UserSessionRow(Base):
+    """A login still open: its cookies carry the ID; logging out deletes it."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[UUID] = mapped_column(UUIDType, primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(UUIDType, ForeignKey("users.id"))
+    # UTC.
+    created_at: Mapped[datetime]
 
 
 class LoginFailureRow(Base):

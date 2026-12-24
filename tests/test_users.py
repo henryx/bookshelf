@@ -38,6 +38,7 @@ from bookshelf.models.users import (
     set_password,
     set_role,
     start_login_attempt,
+    start_session,
     update_account,
     update_user,
 )
@@ -720,6 +721,7 @@ def test_switching_to_google_drops_the_password_and_ends_sessions(
 ):
     with db_app.app_context():
         session = get_session()
+        started = start_session(session, user)
         set_auth_method(session, user, AuthMethod.GOOGLE)
         switched = find_by_id(session, user.id)
 
@@ -728,7 +730,7 @@ def test_switching_to_google_drops_the_password_and_ends_sessions(
             AuthMethod.GOOGLE,
             None,
         )
-        assert find_by_session_id(session, user.get_id()) is None
+        assert find_by_session_id(session, started.get_id()) is None
 
 
 def test_switching_to_local_sets_a_password_and_unbinds(db_app: Flask, password: str):
@@ -737,13 +739,14 @@ def test_switching_to_local_sets_a_password_and_unbinds(db_app: Flask, password:
         session = get_session()
         bound = google_login(session, "sub-1", "g@example.com")
         assert bound is not None
+        started = start_session(session, bound)
 
         set_auth_method(session, bound, AuthMethod.LOCAL, password=password)
 
         assert authenticate(session, google.email, password) is not None
         local = find_by_id(session, google.id)
         assert local is not None and local.google_subject is None
-        assert find_by_session_id(session, bound.get_id()) is None
+        assert find_by_session_id(session, started.get_id()) is None
 
 
 def test_switching_to_local_needs_a_password(db_app: Flask):

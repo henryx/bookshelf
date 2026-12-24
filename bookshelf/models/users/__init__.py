@@ -1,6 +1,7 @@
 """
 Users: who they are and their role, how they log in (a password or a Google
-account), creating, changing and deleting them, and the login limits.
+account) and their sessions, creating, changing and deleting them, and the
+login limits.
 """
 
 from bookshelf.models.users.editing import (
@@ -17,7 +18,6 @@ from bookshelf.models.users.listing import (
     admin_exists,
     find_by_email,
     find_by_id,
-    find_by_session_id,
     list_users,
 )
 from bookshelf.models.users.login import authenticate, google_login, record_login
@@ -37,9 +37,16 @@ from bookshelf.models.users.model import (
     UserExistsError,
     validate_new_password,
 )
+from bookshelf.models.users.sessions import (
+    SESSION_LIFETIME,
+    end_session,
+    find_by_session_id,
+    start_session,
+)
 
 __all__ = [
     "MIN_PASSWORD_LENGTH",
+    "SESSION_LIFETIME",
     "AuthMethod",
     "LastAdminError",
     "NoPasswordError",
@@ -52,6 +59,7 @@ __all__ = [
     "clear_login_failures",
     "create_user",
     "delete_user",
+    "end_session",
     "find_by_email",
     "find_by_id",
     "find_by_session_id",
@@ -64,6 +72,7 @@ __all__ = [
     "set_password",
     "set_role",
     "start_login_attempt",
+    "start_session",
     "update_account",
     "update_user",
     "validate_new_password",

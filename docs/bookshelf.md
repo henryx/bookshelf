@@ -90,6 +90,12 @@ repeat login. If cookie is expired, or user made a logout action, next page show
 Decisions:
 
  - The persistent login cookie lasts 30 days. Cookies are `Secure`, `HttpOnly` and `SameSite=Lax`.
+ - Each login opens a session, a row of `USER_SESSIONS` whose ID its cookies carry, checked on every request.
+   Logging out deletes it, so a copy of the cookies stops working too; the user's other devices stay logged in.
+   A session ends 30 days after its login on the server as well: Flask-Login's cookie holds no date, so a copy
+   would otherwise work until the password changed. Logging in deletes the user's expired sessions, so the table
+   needs no periodic clean-up. Cookies from releases without sessions (up to 1.7.0) are refused: everyone logs in
+   once more after the upgrade.
  - Email addresses are case-insensitive: stored lowercase and trimmed, and unique. The database enforces both
    (`UNIQUE` on `EMAIL`, plus the `CHK_USERS_EMAIL_NORMALISED` check), so even rows written outside the app cannot
    create two accounts differing only in case or spaces.

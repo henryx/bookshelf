@@ -1,7 +1,7 @@
 """Users' data types and errors, the new-password rule and email normalising."""
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
@@ -82,6 +82,10 @@ class User:
     # When they last logged in, in UTC; None if they never have.
     last_login_at: datetime | None = None
 
+    # The login this user was loaded by (start_session, find_by_session_id);
+    # None for a user read any other way. Not part of who they are.
+    session_id: UUID | None = field(default=None, compare=False)
+
     # Flask-Login user protocol
     is_authenticated = True
     is_anonymous = False
@@ -107,14 +111,17 @@ class User:
 
     def get_id(self) -> str:
         """
-        Session ID: the user ID plus a fingerprint of how they log in (the
-        password hash, or the Google account), so changing the password or
-        the way of logging in invalidates every open session and remember
-        cookie.
+        What the session and remember cookies hold: the user ID, a
+        fingerprint of how they log in (the password hash, or the Google
+        account), so changing the password or the way of logging in
+        invalidates every open session, and the session's own ID, so logging
+        out ends that one. ValueError for a user without a session.
         """
+        if self.session_id is None:
+            raise ValueError(f"{self.email} has no session: see start_session")
         secret = self.password_hash or f"google:{self.google_subject}"
         fingerprint = hashlib.sha256(secret.encode()).hexdigest()[:16]
-        return f"{self.id}:{fingerprint}"
+        return f"{self.id}:{fingerprint}:{self.session_id}"
 
 
 def normalise_email(email: str) -> str:

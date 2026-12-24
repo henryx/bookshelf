@@ -1,5 +1,4 @@
 from flask import Blueprint, abort, current_app, render_template, request, url_for
-from flask_login import login_user
 from sqlalchemy.orm import Session
 from werkzeug.wrappers import Response as BaseResponse
 
@@ -14,6 +13,7 @@ from bookshelf.models.users import (
 )
 from bookshelf.routes import htmx_redirect, is_htmx
 from bookshelf.routes.forms import SetupForm
+from bookshelf.routes.sessions import log_in
 from bookshelf.setup_token import setup_token
 
 __all__ = ["setup_done", "setup_needed", "setup_route"]
@@ -129,5 +129,5 @@ def wizard() -> BaseResponse | str:
         admin.email,
         request.remote_addr,
     )
-    login_user(admin, remember=True)
+    log_in(admin)
     return htmx_redirect(url_for("collection.index"))

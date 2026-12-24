@@ -9,7 +9,7 @@ from flask import (
     request,
     url_for,
 )
-from flask_login import current_user, login_required, login_user
+from flask_login import current_user, login_required
 from werkzeug.wrappers import Response as BaseResponse
 from wtforms import SelectChoice
 
@@ -31,6 +31,7 @@ from bookshelf.models.users import (
 )
 from bookshelf.routes import htmx_redirect, is_htmx
 from bookshelf.routes.forms import CopyCollectionForm, NewUserForm, UserForm
+from bookshelf.routes.sessions import log_in
 
 __all__ = ["admin_route"]
 
@@ -227,7 +228,7 @@ def user_details(user_id: UUID) -> BaseResponse | str:
     )
     if password is not None and _is_self(user):
         # The new password invalidates this session too; issue a fresh one.
-        login_user(_user_or_404(user_id), remember=True)
+        log_in(_user_or_404(user_id))
     flash(f"User {user.email} saved.")
     return htmx_redirect(url_for("admin.users"))
 

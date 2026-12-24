@@ -14,6 +14,7 @@ from bookshelf.models.users import (
     authenticate,
     create_user,
     find_by_email,
+    start_session,
 )
 
 HTMX = {"HX-Request": "true"}
@@ -262,8 +263,10 @@ def test_avatar_menu_links_to_account_and_logs_out(client: FlaskClient):
 def google_client(db_app: Flask, db_client: FlaskClient) -> FlaskClient:
     """Logged in as a Google user: their session, as a Google login leaves it."""
     with db_app.app_context():
-        google = create_user(
-            get_session(), "gina@example.com", None, auth_method=AuthMethod.GOOGLE
+        db = get_session()
+        google = start_session(
+            db,
+            create_user(db, "gina@example.com", None, auth_method=AuthMethod.GOOGLE),
         )
     with db_client.session_transaction() as session:
         session["_user_id"] = google.get_id()

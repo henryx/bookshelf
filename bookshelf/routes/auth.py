@@ -16,8 +16,6 @@ from flask_login import (
     LoginManager,
     current_user,
     login_required,
-    login_user,
-    logout_user,
 )
 from werkzeug.wrappers import Response as BaseResponse
 
@@ -33,6 +31,7 @@ from bookshelf.models.users import (
 )
 from bookshelf.routes import htmx_redirect, is_htmx
 from bookshelf.routes.forms import LoginForm
+from bookshelf.routes.sessions import log_in, log_out
 from bookshelf.routes.setup import setup_done
 
 __all__ = ["auth_route", "google_client", "init_google", "login_manager"]
@@ -84,8 +83,8 @@ def google_client() -> FlaskOAuth2App:
 @login_manager.user_loader
 def load_user(session_id: str) -> User | None:
     """
-    Reload the user on every request; locked users, and sessions issued
-    before a password change, are logged out. Until setup is done nobody is
+    Reload the user on every request; locked users, and sessions logged out,
+    expired or issued before a password change, are logged out. Until setup is done nobody is
     logged in: a cookie from an earlier database must not query a USERS table
     that may not exist yet.
     """
@@ -149,7 +148,7 @@ def login() -> BaseResponse | str | tuple[str, int]:
 
     clear_login_failures(session, email, ip)
     record_login(session, user.id)
-    login_user(user, remember=True)
+    log_in(user)
     return htmx_redirect(url_for("collection.index"))
 
 
@@ -194,12 +193,12 @@ def google_callback() -> BaseResponse:
         "Google login for %s from %s", user.email, request.remote_addr
     )
     record_login(get_session(), user.id)
-    login_user(user, remember=True)
+    log_in(user)
     return redirect(url_for("collection.index"))
 
 
 @auth_route.route("/logout", methods=("POST",))
 @login_required
 def logout() -> BaseResponse:
-    logout_user()
+    log_out()
     return htmx_redirect(url_for("auth.login"))

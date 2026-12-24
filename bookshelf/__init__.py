@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from datetime import timedelta
 from importlib.metadata import version
 from logging.config import dictConfig
 
@@ -12,6 +11,7 @@ from bookshelf import cli, db
 from bookshelf.config import Config
 from bookshelf.logging_config import logging_config
 from bookshelf.models.books import MAX_SCORE, code_label, format_code
+from bookshelf.models.users import SESSION_LIFETIME
 from bookshelf.routes import is_htmx
 from bookshelf.routes.account import account_route
 from bookshelf.routes.admin import admin_route
@@ -54,7 +54,7 @@ def create_app(overrides: Mapping[str, object] | None = None) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         REMEMBER_COOKIE_SECURE=cfg.cookie_secure,
         REMEMBER_COOKIE_SAMESITE="Lax",
-        REMEMBER_COOKIE_DURATION=timedelta(days=30),
+        REMEMBER_COOKIE_DURATION=SESSION_LIFETIME,
         LOGIN_MAX_FAILURES=cfg.login_max_failures,
         LOGIN_MAX_IP_FAILURES=cfg.login_max_ip_failures,
         LOGIN_BLOCK_MINUTES=cfg.login_block_minutes,
