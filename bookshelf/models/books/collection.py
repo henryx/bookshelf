@@ -5,19 +5,18 @@ from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
-    SmallInteger,
     delete,
-    exists,
     insert,
     literal,
     select,
     update,
 )
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from bookshelf.db import (
     execute_change,
+    is_collection_gone,
     is_foreign_key_violation,
     is_unique_violation,
     read_committed,
@@ -25,15 +24,15 @@ from bookshelf.db import (
     try_change,
 )
 from bookshelf.db.orm import CollectionItemRow, UserBookRow, UUIDType
-from bookshelf.db.sql import least
 from bookshelf.models.books.entries import (
+    add_copies,
+    add_missing_books,
     collection_of,
     in_collection,
     members,
     save_user_book,
 )
 from bookshelf.models.books.model import (
-    MAX_COPIES,
     MAX_SCORE,
     CopiedCollection,
     CopyMode,
@@ -56,22 +55,25 @@ def add_to_collection(
     False, changing nothing, when it is already there; UnknownBookError when
     the catalogue has no such book.
     """
-    try:
-        try_change(
-            session,
-            insert(CollectionItemRow).values(
-                collection_id=collection_of(user_id), book_id=book_id, copies=copies
-            ),
-        )
-    except DBAPIError as e:
-        if is_foreign_key_violation(e):
-            raise UnknownBookError(book_id) from e
-        if not is_unique_violation(e):
+
+    def change() -> bool:
+        try:
+            try_change(
+                session,
+                insert(CollectionItemRow).values(
+                    collection_id=collection_of(user_id), book_id=book_id, copies=copies
+                ),
+            )
+        except DBAPIError as e:
+            if is_unique_violation(e):
+                return False
+            if is_foreign_key_violation(e) and not is_collection_gone(e):
+                raise UnknownBookError(book_id) from e
             raise
-        return False
-    save_user_book(session, user_id, book_id, is_read=read, score=score)
-    session.commit()
-    return True
+        save_user_book(session, user_id, book_id, is_read=read, score=score)
+        return True
+
+    return _change_entry(session, change)
 
 
 def set_copies(session: Session, user_id: UUID, book_id: UUID, copies: int) -> bool:
@@ -176,24 +178,23 @@ def copy_collection(
     or nothing, and run again when a target entry it adds copies to is being
     removed meanwhile.
     """
-    # The target's entries are CollectionItemRow itself; the source's, `source`.
-    source = aliased(CollectionItemRow)
-    target = CollectionItemRow
 
     def copy() -> CopiedCollection:
         removed = updated = 0
         with read_committed(session):
             from_id = session.scalar(select(collection_of(source_id)))
             to_id = session.scalar(select(collection_of(target_id)))
+            if from_id is None or to_id is None:
+                raise ValueError("No such user.")
             if from_id == to_id:
                 raise ValueError("A collection cannot be copied to its own user.")
-            source_entry = (source.collection_id == from_id) & (
-                source.book_id == target.book_id
-            )
             match mode:
                 case CopyMode.REPLACE:
                     removed = execute_change(
-                        session, delete(target).where(target.collection_id == to_id)
+                        session,
+                        delete(CollectionItemRow).where(
+                            CollectionItemRow.collection_id == to_id
+                        ),
                     ).rowcount
                     execute_change(
                         session,
@@ -202,39 +203,10 @@ def copy_collection(
                         ),
                     )
                 case CopyMode.ADD:
-                    source_copies = select(source.copies).where(source_entry)
-                    updated = execute_change(
-                        session,
-                        update(target)
-                        .where(
-                            target.collection_id == to_id, exists().where(source_entry)
-                        )
-                        .values(
-                            copies=least(
-                                target.copies + source_copies.scalar_subquery(),
-                                literal(MAX_COPIES, SmallInteger),
-                            )
-                        ),
-                    ).rowcount
+                    updated = add_copies(session, from_id, to_id)
                 case CopyMode.KEEP:
                     pass
-            # The source's books the target does not have.
-            owned = aliased(CollectionItemRow)
-            added = execute_change(
-                session,
-                insert(target).from_select(
-                    ["collection_id", "book_id", "copies"],
-                    select(
-                        literal(to_id, UUIDType), source.book_id, source.copies
-                    ).where(
-                        source.collection_id == from_id,
-                        ~exists().where(
-                            owned.collection_id == to_id,
-                            owned.book_id == source.book_id,
-                        ),
-                    ),
-                ),
-            ).rowcount
+            added = add_missing_books(session, from_id, to_id)
             session.commit()
         return CopiedCollection(added=added, updated=updated, removed=removed)
 
@@ -249,7 +221,8 @@ def _change_entry(session: Session, change: Callable[[], bool]) -> bool:
 
     The transaction is its own and read committed, as in update_book, so it
     sees an entry removed since the request's transaction began; the request
-    then reads the change.
+    then reads the change. Run again if the user is linked to another
+    collection meanwhile, it changes that one.
     """
 
     def run() -> bool:

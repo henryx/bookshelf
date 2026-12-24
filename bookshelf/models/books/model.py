@@ -55,6 +55,13 @@ def _books(count: int) -> str:
     return f"{count} book" if count == 1 else f"{count} books"
 
 
+class AlreadyLinkedError(Exception):
+    """The user shares a collection already: unlink them before linking them again."""
+
+    def __init__(self) -> None:
+        super().__init__("This user already shares a collection: unlink them first.")
+
+
 class InvalidIsbnError(ValueError):
     """Text that is not a valid ISBN-10, ISBN-13 or ISSN (see isbn.py)."""
 

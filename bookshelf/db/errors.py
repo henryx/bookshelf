@@ -4,6 +4,7 @@ from firebird.driver import DatabaseError
 from sqlalchemy.exc import DBAPIError
 
 __all__ = [
+    "is_collection_gone",
     "is_concurrent_delete",
     "is_foreign_key_violation",
     "is_unique_violation",
@@ -39,6 +40,17 @@ def is_unique_violation(error: BaseException) -> bool:
 
 def is_foreign_key_violation(error: BaseException) -> bool:
     return _has_error(error, _FOREIGN_KEY_VIOLATION)
+
+
+def is_collection_gone(error: BaseException) -> bool:
+    """
+    A book was added to a collection deleted meanwhile: linking its user to
+    another one deletes theirs. Both databases name the violated key.
+    """
+    return (
+        is_foreign_key_violation(error)
+        and "fk_collection_items_collection" in str(error).lower()
+    )
 
 
 def is_update_conflict(error: BaseException) -> bool:

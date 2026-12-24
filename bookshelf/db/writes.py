@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 
 from bookshelf.config import DatabaseBackend
 from bookshelf.db.engine import READ_COMMITTED_TPB, TPB_OPTION, backend_of
-from bookshelf.db.errors import is_concurrent_delete, is_update_conflict
+from bookshelf.db.errors import (
+    is_collection_gone,
+    is_concurrent_delete,
+    is_update_conflict,
+)
 
 __all__ = [
     "execute_change",
@@ -78,18 +82,25 @@ def try_change(session: Session, statement: Executable) -> CursorResult:
         return execute_change(session, statement)
 
 
-def retry_after_concurrent_change[T](run: Callable[[], T]) -> T:
+def retry_after_concurrent_change[T](
+    run: Callable[[], T], *, also: Callable[[BaseException], bool] | None = None
+) -> T:
     """
     Return run(), running it once more if it changed a row that another
     transaction was deleting or changing meanwhile: that is committed now, so
     run again it sees the row gone, or as it is. Firebird refuses such a
     change even read committed, after waiting for the other transaction.
+    Also when it added a book to a collection deleted meanwhile, and after
+    any other error that `also` says a concurrent change caused.
     `run` uses its own read committed transaction, rolled back when it raises.
     """
     try:
         return run()
     except DBAPIError as e:
-        if not (is_concurrent_delete(e) or is_update_conflict(e)):
+        concurrent = (
+            is_concurrent_delete(e) or is_update_conflict(e) or is_collection_gone(e)
+        )
+        if not concurrent and not (also and also(e)):
             raise
         logger.info("Running again after a concurrent change: %s", e.orig)
     return run()

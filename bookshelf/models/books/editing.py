@@ -104,10 +104,15 @@ def add_book(
     """
     isbn = normalise_isbn(book.isbn) if book.isbn else None
     book_id = uuid4()
-    with read_committed(session):
-        _insert_book(session, user_id, book_id, book, isbn, copies, read, score)
-        session.commit()
-    return book_id
+
+    def add() -> UUID:
+        with read_committed(session):
+            _insert_book(session, user_id, book_id, book, isbn, copies, read, score)
+            session.commit()
+        return book_id
+
+    # Again if the user is linked to another collection meanwhile.
+    return retry_after_concurrent_change(add)
 
 
 def _set_isbn(session: Session, book_id: UUID, isbn: str) -> None:

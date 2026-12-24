@@ -27,6 +27,7 @@ from bookshelf.models.books.isbn import (
     issue_of,
     normalise_isbn,
 )
+from bookshelf.models.books.linking import link_collection, unlink_collection
 from bookshelf.models.books.links import unique_authors, unique_categories
 from bookshelf.models.books.listing import list_books, list_collection
 from bookshelf.models.books.lookup import BookLookupError, FoundBook, look_up_isbn
@@ -37,6 +38,7 @@ from bookshelf.models.books.model import (
     PAGE_SIZE,
     PAGE_SIZES,
     SEARCH_MAX_LENGTH,
+    AlreadyLinkedError,
     Author,
     AuthorField,
     Book,
@@ -72,6 +74,7 @@ __all__ = [
     "PAGE_SIZES",
     "SEARCH_MAX_LENGTH",
     "SUGGESTIONS_LIMIT",
+    "AlreadyLinkedError",
     "Author",
     "AuthorField",
     "Book",
@@ -105,6 +108,7 @@ __all__ = [
     "isbn_searches",
     "issn_of",
     "issue_of",
+    "link_collection",
     "list_books",
     "list_collection",
     "look_up_isbn",
@@ -119,6 +123,7 @@ __all__ = [
     "suggest_publishers",
     "unique_authors",
     "unique_categories",
+    "unlink_collection",
     "update_book",
     "users_own",
 ]

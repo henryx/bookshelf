@@ -7,6 +7,7 @@ errors they handle (`errors.py`). This package exports what the app uses.
 from bookshelf.db.app import close_pool, get_engine, get_session, init_app
 from bookshelf.db.engine import backend_of, create_db_engine
 from bookshelf.db.errors import (
+    is_collection_gone,
     is_concurrent_delete,
     is_foreign_key_violation,
     is_unique_violation,
@@ -27,6 +28,7 @@ __all__ = [
     "get_engine",
     "get_session",
     "init_app",
+    "is_collection_gone",
     "is_concurrent_delete",
     "is_foreign_key_violation",
     "is_unique_violation",

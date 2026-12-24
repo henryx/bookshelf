@@ -2,14 +2,28 @@
 
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, insert, select, update
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy import (
+    ColumnElement,
+    Select,
+    SmallInteger,
+    and_,
+    exists,
+    insert,
+    literal,
+    select,
+    update,
+)
+from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 from sqlalchemy.sql.selectable import ScalarSelect
 
 from bookshelf.db import execute_change
-from bookshelf.db.orm import CollectionItemRow, UserBookRow, UserRow
+from bookshelf.db.orm import CollectionItemRow, UserBookRow, UserRow, UUIDType
+from bookshelf.db.sql import least
+from bookshelf.models.books.model import MAX_COPIES
 
 __all__ = [
+    "add_copies",
+    "add_missing_books",
     "collection_of",
     "in_collection",
     "members",
@@ -62,3 +76,40 @@ def save_user_book(
             session,
             insert(UserBookRow).values(user_id=user_id, book_id=book_id, **values),
         )
+
+
+def add_copies(session: Session, from_id: UUID, to_id: UUID) -> int:
+    """
+    Add the copies a collection has of each book to those another has, up to
+    MAX_COPIES; how many books both have.
+    """
+    source = aliased(CollectionItemRow)
+    target = CollectionItemRow
+    both = (source.collection_id == from_id) & (source.book_id == target.book_id)
+    copies = select(source.copies).where(both).scalar_subquery()
+    return execute_change(
+        session,
+        update(target)
+        .where(target.collection_id == to_id, exists().where(both))
+        .values(
+            copies=least(target.copies + copies, literal(MAX_COPIES, SmallInteger))
+        ),
+    ).rowcount
+
+
+def add_missing_books(session: Session, from_id: UUID, to_id: UUID) -> int:
+    """Add a collection's books that another lacks, with their copies; how many."""
+    source = aliased(CollectionItemRow)
+    owned = aliased(CollectionItemRow)
+    return execute_change(
+        session,
+        insert(CollectionItemRow).from_select(
+            ["collection_id", "book_id", "copies"],
+            select(literal(to_id, UUIDType), source.book_id, source.copies).where(
+                source.collection_id == from_id,
+                ~exists().where(
+                    owned.collection_id == to_id, owned.book_id == source.book_id
+                ),
+            ),
+        ),
+    ).rowcount

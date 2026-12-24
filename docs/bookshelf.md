@@ -736,9 +736,17 @@ It can be limited to one author's books (`/?author=<id>`, see "One author's book
 Decisions:
 
  - A collection is a row of `COLLECTIONS`, its books and their copies `COLLECTION_ITEMS`; `USERS.COLLECTION_ID` says
-   which one is the user's. Several users can have the same one, though nothing in the app links them yet: they
-   would share its books and copies, each with their own read and score (`USER_BOOKS`, where a user may have no row
-   for a book they neither read nor scored). Removing a book removes it for all of them, with those rows.
+   which one is the user's. Several users can have the same one: they share its books and copies, each with their
+   own read and score (`USER_BOOKS`, where a user may have no row for a book they neither read nor scored).
+   Removing a book removes it for all of them, with those rows.
+ - Linking a user to another's collection (`link_collection`; no page does it yet) merges their books into it, the
+   copies of a book in both added up (999 at most), and deletes their old collection. They keep their read and
+   score. A user who already shares a collection has to be unlinked first: its books are not theirs alone to take
+   along.
+ - Unlinking a user (`unlink_collection`) gives them a new, empty collection and deletes their read and score; the
+   books, those they brought included, stay with the others. The last user of a collection keeps it.
+ - A book added to a collection, or removed from it, while its user is being linked is neither lost nor brought
+   back: whichever comes second waits for the other, and runs again when the database refuses it.
  - `COLLECTION_BOOKS` held all this up to 1.7.0. Nothing reads it any more; it stays until 1.9.0 so that 1.7.0
    can serve while the schema is upgraded (revision `0008`).
  - The collection has its own page; the main page stays the whole catalogue.
