@@ -22,7 +22,7 @@ Decisions:
    the authors' names, in any order; ISBNs still match their digits anywhere. Suggestions start with the typed
    text on both.
  - The schema is made by Alembic migrations, applied by `init-db`, which also creates or replaces the PSQL
-   functions (`BOOK_MATCHES`, the book lists' search) and is safe to rerun. Tables are created with their columns
+   functions (`BOOK_MATCHES` or `MATCHING_BOOKS`, the book lists' search) and is safe to rerun. Tables are created with their columns
    only; every constraint is added separately with a name of our own (`PK_USERS`, `UQ_USERS_EMAIL`, …) instead
    of one Firebird generates. The 1.0.0 schema is frozen (revision `0001`); every change since is a new revision,
    and a released revision is never changed. Databases from before 1.5.0, whose upgrade steps recorded a
@@ -716,7 +716,7 @@ Decisions:
    or replaced by `init_db`), called by every list and count query of the catalogue and the collection that has a
    search text or an author. Without either every book matches, so the condition is left out.
    On PostgreSQL it is `MATCHING_BOOKS`, one query for all the matching books, so the search text is parsed once
-   and not for every book; its `BOOK_MATCHES` is kept only for 1.7.0, still serving while `init-db` runs.
+   and not for every book.
    A stored `tsvector` with a GIN index would be faster still on large catalogues, but needs triggers on three
    tables and a rebuild when `APP_SEARCH_LANGUAGE` changes.
  - Each list query also counts the books: with a search by `COUNT(*) OVER ()`, so a page is one scan; without one
@@ -861,7 +861,7 @@ Decisions:
 
 Technical details:
 
- - The filter is the `AUTHOR_FILTER` argument of `BOOK_MATCHES` and `MATCHING_BOOKS` (NULL for every book), so the list and count
+ - The filter is the `AUTHOR_FILTER` argument of `BOOK_MATCHES` or `MATCHING_BOOKS` (NULL for every book), so the list and count
    queries are unchanged; `list_books` and `list_collection` take `author_id`, and `author_filter()` in
    `routes/book_lists.py` reads it from a list's query string or form.
  - The book list queries also read each author's ID, for the links: `Author` has an optional `id`, which plays

@@ -338,10 +338,15 @@ def _assert_complete_schema(conn: RawConnection) -> None:
     assert _reference(conn, "FK_USER_BOOKS_USER") == ("USER_ID", "USERS", "CASCADE")
     assert _reference(conn, "FK_USER_BOOKS_BOOK") == ("BOOK_ID", "BOOKS", "CASCADE")
 
-    assert _function_arguments(conn, "BOOK_MATCHES") == [
-        "BOOK_ID",
-        "BOOK_TITLE",
-        "BOOK_ISBN",
+    function, book = {
+        DatabaseBackend.FIREBIRD: (
+            "BOOK_MATCHES",
+            ["BOOK_ID", "BOOK_TITLE", "BOOK_ISBN"],
+        ),
+        DatabaseBackend.POSTGRESQL: ("MATCHING_BOOKS", []),
+    }[BACKEND]
+    assert _function_arguments(conn, function) == [
+        *book,
         "SEARCH_TEXT",
         "ISBN_TEXT",
         "ISBN_13_TEXT",
@@ -352,7 +357,8 @@ def _assert_complete_schema(conn: RawConnection) -> None:
 def _function_arguments(conn: RawConnection, function: str) -> list[str]:
     """
     A function's arguments in order (Firebird's return value, position 0,
-    left out); PostgreSQL's are named with a P_ prefix, left out too.
+    left out); PostgreSQL's are named with a P_ prefix, left out too,
+    as is the column a table function returns.
     """
     rows = _rows(
         conn,
@@ -366,7 +372,7 @@ def _function_arguments(conn: RawConnection, function: str) -> list[str]:
                 "SELECT SUBSTRING(UPPER(a.name) FROM 3) FROM pg_catalog.pg_proc p "
                 "CROSS JOIN LATERAL UNNEST(p.proargnames) WITH ORDINALITY AS a(name, n) "
                 "WHERE p.pronamespace = current_schema()::regnamespace "
-                "AND p.proname = LOWER(?) ORDER BY a.n"
+                "AND p.proname = LOWER(?) AND a.n <= p.pronargs ORDER BY a.n"
             ),
         },
         function,

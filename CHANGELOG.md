@@ -14,6 +14,7 @@ writes while this release's `init-db` runs would be lost.
 - **Old collections table:** the schema revision `0009` empties `COLLECTION_BOOKS`, which 1.8.0 replaced, and makes
   `USERS.COLLECTION_ID` `NOT NULL`. Applied by `init-db` as usual; 1.8.0 still runs on the upgraded database. A
   later release drops the table.
+- **PostgreSQL:** revision `0009` also drops the `BOOK_MATCHES` function, which 1.8.0 no longer uses.
 - **Collections with no user:** `init-db` deletes any left when the last two users of a shared collection leave it at
   the same instant; until now their books could not be deleted from the catalogue.
 

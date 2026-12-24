@@ -1,4 +1,4 @@
-"""Revision 0009: COLLECTION_BOOKS emptied, USERS.COLLECTION_ID NOT NULL."""
+"""Revision 0009: COLLECTION_BOOKS emptied, USERS.COLLECTION_ID NOT NULL, BOOK_MATCHES."""
 
 from collections.abc import Callable, Iterator
 from types import ModuleType
@@ -133,6 +133,32 @@ def test_a_user_without_a_collection_is_given_one(v8_conn: RawConnection):
     assert sorted(_rows(v8_conn, "SELECT COLLECTION_ID FROM USERS")) == sorted(
         [(ANN,), (BOB,)]
     )
+
+
+@pytest.mark.postgresql
+def test_postgresql_loses_book_matches(v8_conn: RawConnection):
+    """Made here as 1.7.0 and 1.8.0 do: this release's init_db no longer makes it."""
+    _run(
+        v8_conn,
+        "CREATE FUNCTION BOOK_MATCHES (P_BOOK_ID UUID, P_BOOK_TITLE VARCHAR, "
+        "P_BOOK_ISBN VARCHAR(18), P_SEARCH_TEXT VARCHAR, P_ISBN_TEXT VARCHAR, "
+        "P_ISBN_13_TEXT VARCHAR, P_AUTHOR_FILTER UUID) RETURNS BOOLEAN "
+        "LANGUAGE SQL STABLE AS $$ SELECT SEARCH_MATCHES(P_BOOK_TITLE, P_SEARCH_TEXT) $$",
+    )
+
+    init_db(get_engine())
+
+    with get_engine().connect() as conn:
+        assert not function_exists(conn, "BOOK_MATCHES")
+        assert function_exists(conn, "MATCHING_BOOKS")
+
+
+@pytest.mark.firebird
+def test_firebird_keeps_book_matches(v8_conn: RawConnection):
+    init_db(get_engine())
+
+    with get_engine().connect() as conn:
+        assert function_exists(conn, "BOOK_MATCHES")
 
 
 def test_the_previous_release_still_deletes_a_book(v8_conn: RawConnection):

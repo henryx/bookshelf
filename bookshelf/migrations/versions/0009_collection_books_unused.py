@@ -1,4 +1,4 @@
-"""COLLECTION_BOOKS no longer used: emptied, and its trigger dropped.
+"""What 1.8.0 replaced: COLLECTION_BOOKS emptied, PostgreSQL's BOOK_MATCHES dropped.
 
 Revision ID: 0009
 Revises: 0008
@@ -20,7 +20,10 @@ Revision 0008 replaced COLLECTION_BOOKS, and kept it for the release before
   fills it. A user without a collection should not exist, but would make this
   fail: they are given one first, as in 0008.
 
-The first two are not undone on downgrade: 1.8.0 works without them.
+On PostgreSQL, BOOK_MATCHES goes too: 1.8.0 searches with MATCHING_BOOKS
+there. Firebird still uses its own.
+
+Only the NOT NULL is undone on downgrade: 1.8.0 works without the rest.
 """
 
 from alembic import op
@@ -69,6 +72,12 @@ DROP_TRIGGER: dict[DatabaseBackend, list[SchemaChange]] = {
     ],
 }
 
+DROP_BOOK_MATCHES = SchemaChange(
+    lambda conn: not function_exists(conn, "BOOK_MATCHES"),
+    "DROP FUNCTION BOOK_MATCHES",
+    None,
+)
+
 _WITHOUT_COLLECTION = (
     "SELECT u.ID FROM USERS u WHERE u.COLLECTION_ID IS NULL "
     "AND NOT EXISTS (SELECT 1 FROM COLLECTIONS c WHERE c.ID = u.ID)"
@@ -93,7 +102,8 @@ NOT_NULL = SchemaChange(
 
 
 def changes(backend: DatabaseBackend) -> list[SchemaChange]:
-    return [*DROP_TRIGGER[backend], *ROWS, NOT_NULL]
+    functions = [DROP_BOOK_MATCHES] if backend is DatabaseBackend.POSTGRESQL else []
+    return [*DROP_TRIGGER[backend], *ROWS, NOT_NULL, *functions]
 
 
 def upgrade() -> None:

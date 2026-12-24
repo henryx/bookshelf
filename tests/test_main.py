@@ -214,7 +214,7 @@ def test_search_text_is_not_parsed_for_every_book(db_app, user, list_page):
             page = list_page(session, user.id, "herbert")
             cur.execute(
                 "SELECT COALESCE(SUM(calls), 0) FROM pg_stat_xact_user_functions "
-                "WHERE funcname IN ('search_query', 'book_matches')"
+                "WHERE funcname = 'search_query'"
             )
             row = cur.fetchone()
 
