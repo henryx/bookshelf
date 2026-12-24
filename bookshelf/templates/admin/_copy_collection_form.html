@@ -11,7 +11,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h3 id="copy-collection-title">Copy collection</h3>
   <p class="hint">Adds this user’s books, with how many copies of each they own, to another user’s collection.
-    Copied books start unread.</p>
+    Copied books start unread and without a score.</p>
   {% for error in copy_form.form_errors %}
     <p class="error" role="alert">{{ error }}</p>
   {% endfor %}

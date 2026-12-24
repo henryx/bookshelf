@@ -24,8 +24,14 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 - **Setup wizard:** only the first wrong setup token in each process is logged as a warning, the others at debug
   level, so guessing cannot flood the log.
 - **Schema for linked collections:** the schema revision `0008` adds the tables of collections that several users
-  can share, filled from today's collections and kept up to date by triggers. Applied by `init-db` as usual;
-  nothing changes for users yet, and 1.7.0 still runs on the upgraded database.
+  can share, filled from today's collections, and the app now uses them. Applied by `init-db` as usual;
+  nothing changes for users yet. 1.7.0 still runs on the upgraded database, and what it writes is copied to the
+  new tables, but not the other way: it does not show what this release changes in a collection, and **going back to
+  1.7.0 loses those changes**.
+- **Copying a collection:** copied books start without a score, as they already started unread: both are each
+  user's own.
+- **Changes at the same moment:** on Firebird, two changes to the same book of a collection at once no longer fail
+  one of them with an error.
 - **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,
   no microphone or geolocation.
 - **Faster book lists:** the catalogue and the collection no longer run the search condition on every book when

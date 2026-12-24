@@ -12,9 +12,10 @@ from bookshelf.db.orm import (
     BookAuthorRow,
     BookCategoryRow,
     BookRow,
-    CollectionBookRow,
+    CollectionItemRow,
+    UserBookRow,
 )
-from bookshelf.models.books import Author
+from bookshelf.models.books import Author, in_collection, users_own
 from bookshelf.models.collection_csv.columns import COLUMNS, SEPARATOR, guard
 
 __all__ = ["export_collection"]
@@ -22,11 +23,11 @@ __all__ = ["export_collection"]
 
 def export_collection(session: Session, user_id: UUID) -> str:
     """
-    The user's collection as CSV text with COLUMNS, by title, starting with a
+    The user's collection, with their own read and score, as CSV text with COLUMNS, by title, starting with a
     byte order mark so that spreadsheets read it as UTF-8.
     """
     # The user's books, then the authors and categories of all of them.
-    owned = CollectionBookRow.user_id == user_id
+    owned = in_collection(user_id)
     books = session.execute(
         select(
             BookRow.id,
@@ -37,19 +38,20 @@ def export_collection(session: Session, user_id: UUID) -> str:
             BookRow.series,
             BookRow.volume,
             BookRow.plot,
-            CollectionBookRow.copies,
-            CollectionBookRow.is_read,
-            CollectionBookRow.score,
+            CollectionItemRow.copies,
+            UserBookRow.is_read,
+            UserBookRow.score,
         )
-        .join(BookRow, BookRow.id == CollectionBookRow.book_id)
+        .join(BookRow, BookRow.id == CollectionItemRow.book_id)
+        .outerjoin(UserBookRow, users_own(user_id, BookRow.id))
         .where(owned)
         .order_by(BookRow.title, BookRow.id)
     ).all()
     authors: dict[UUID, list[str]] = {}
     for book_id, name, surname in session.execute(
         select(BookAuthorRow.book_id, AuthorRow.name, AuthorRow.surname)
-        .select_from(CollectionBookRow)
-        .join(BookAuthorRow, BookAuthorRow.book_id == CollectionBookRow.book_id)
+        .select_from(CollectionItemRow)
+        .join(BookAuthorRow, BookAuthorRow.book_id == CollectionItemRow.book_id)
         .join(AuthorRow, AuthorRow.id == BookAuthorRow.author_id)
         .where(owned)
         .order_by(BookAuthorRow.book_id, BookAuthorRow.sort_order)
@@ -58,8 +60,8 @@ def export_collection(session: Session, user_id: UUID) -> str:
     categories: dict[UUID, list[str]] = {}
     for book_id, category in session.execute(
         select(BookCategoryRow.book_id, BookCategoryRow.category)
-        .select_from(CollectionBookRow)
-        .join(BookCategoryRow, BookCategoryRow.book_id == CollectionBookRow.book_id)
+        .select_from(CollectionItemRow)
+        .join(BookCategoryRow, BookCategoryRow.book_id == CollectionItemRow.book_id)
         .where(owned)
         .order_by(BookCategoryRow.book_id, BookCategoryRow.category)
     ):

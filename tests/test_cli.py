@@ -849,8 +849,9 @@ def _owned(app: Flask, user: User) -> dict[str, int]:
     """The titles in the user's collection, with their copies."""
     with app.app_context(), raw(get_session()).cursor() as cur:
         cur.execute(
-            "SELECT b.TITLE, cb.COPIES FROM COLLECTION_BOOKS cb "
-            "JOIN BOOKS b ON b.ID = cb.BOOK_ID WHERE cb.USER_ID = ?",
+            "SELECT b.TITLE, i.COPIES FROM COLLECTION_ITEMS i "
+            "JOIN USERS u ON u.COLLECTION_ID = i.COLLECTION_ID "
+            "JOIN BOOKS b ON b.ID = i.BOOK_ID WHERE u.ID = ?",
             (user.id,),
         )
         return {cast(str, title): cast(int, copies) for title, copies in cur.fetchall()}

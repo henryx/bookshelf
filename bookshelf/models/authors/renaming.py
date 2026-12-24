@@ -12,7 +12,7 @@ from bookshelf.db import (
     is_foreign_key_violation,
     is_unique_violation,
     read_committed,
-    retry_after_concurrent_delete,
+    retry_after_concurrent_change,
     try_change,
 )
 from bookshelf.db.orm import AuthorRow, BookAuthorRow
@@ -112,7 +112,7 @@ def rename_author(session: Session, author_id: UUID, author: Author) -> Renamed:
     sees an author with that name committed by someone else meanwhile.
     """
     author = Author(author.name.strip(), author.surname.strip())
-    return retry_after_concurrent_delete(
+    return retry_after_concurrent_change(
         lambda: _rename_author(session, author_id, author)
     )
 

@@ -149,7 +149,9 @@ def test_add_book_saves_it_in_the_catalogue_and_collection(db_app, client, user)
     assert [category for (category,) in categories] == ["fantasy", "Humour"]
     copies = _scalar(
         db_app,
-        "SELECT COPIES FROM COLLECTION_BOOKS WHERE USER_ID = ? AND BOOK_ID = ?",
+        "SELECT i.COPIES FROM COLLECTION_ITEMS i "
+        "JOIN USERS u ON u.COLLECTION_ID = i.COLLECTION_ID "
+        "WHERE u.ID = ? AND i.BOOK_ID = ?",
         (user.id, book_id),
     )
     assert copies == 2

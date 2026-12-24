@@ -21,7 +21,7 @@ from bookshelf.db import (
     is_unique_violation,
     is_update_conflict,
     read_committed,
-    retry_after_concurrent_delete,
+    retry_after_concurrent_change,
 )
 from bookshelf.db.orm import UserRow
 
@@ -240,7 +240,7 @@ def test_run_again_after_a_concurrent_delete():
             raise _concurrent_delete()
         return "done"
 
-    assert retry_after_concurrent_delete(run) == "done"
+    assert retry_after_concurrent_change(run) == "done"
     assert len(calls) == 2
 
 
@@ -252,7 +252,7 @@ def test_run_again_only_once():
         raise _concurrent_delete()
 
     with pytest.raises(DBAPIError):
-        retry_after_concurrent_delete(run)
+        retry_after_concurrent_change(run)
     assert len(calls) == 2
 
 
@@ -264,5 +264,5 @@ def test_other_database_errors_are_not_run_again():
         raise _unique_violation()
 
     with pytest.raises(DBAPIError):
-        retry_after_concurrent_delete(run)
+        retry_after_concurrent_change(run)
     assert calls == [1]

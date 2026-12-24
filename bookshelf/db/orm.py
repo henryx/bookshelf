@@ -198,8 +198,9 @@ class BookCategoryRow(Base):
 
 class CollectionBookRow(Base):
     """
-    A book in a user's collection. Triggers copy its changes to
-    CollectionItemRow and UserBookRow, which will replace it (revision 0008).
+    A book in a user's collection, as releases before 1.8.0 store it: while
+    they still serve, triggers copy what they write to CollectionItemRow and
+    UserBookRow, which replace it (revision 0008).
     """
 
     __tablename__ = "collection_books"

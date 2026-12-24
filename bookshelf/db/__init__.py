@@ -15,7 +15,7 @@ from bookshelf.db.errors import (
 from bookshelf.db.writes import (
     execute_change,
     read_committed,
-    retry_after_concurrent_delete,
+    retry_after_concurrent_change,
     try_change,
 )
 
@@ -32,6 +32,6 @@ __all__ = [
     "is_unique_violation",
     "is_update_conflict",
     "read_committed",
-    "retry_after_concurrent_delete",
+    "retry_after_concurrent_change",
     "try_change",
 ]

@@ -7,7 +7,14 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from bookshelf.db.orm import AuthorRow, BookAuthorRow, BookRow, CollectionBookRow
+from bookshelf.db.orm import (
+    AuthorRow,
+    BookAuthorRow,
+    BookRow,
+    CollectionItemRow,
+    UserBookRow,
+)
+from bookshelf.models.books.entries import in_collection, users_own
 from bookshelf.models.books.model import Author, Book, BookDetails
 
 __all__ = [
@@ -57,20 +64,19 @@ def _one_book(
             BookRow.id,
             BookRow.title,
             BookRow.publication_year,
-            CollectionBookRow.copies,
-            CollectionBookRow.is_read,
-            CollectionBookRow.score,
+            CollectionItemRow.copies,
+            UserBookRow.is_read,
+            UserBookRow.score,
             AuthorRow.name,
             AuthorRow.surname,
             AuthorRow.id,
         )
+        .select_from(BookRow)
         .outerjoin(
-            CollectionBookRow,
-            and_(
-                CollectionBookRow.book_id == BookRow.id,
-                CollectionBookRow.user_id == user_id,
-            ),
+            CollectionItemRow,
+            and_(CollectionItemRow.book_id == BookRow.id, in_collection(user_id)),
         )
+        .outerjoin(UserBookRow, users_own(user_id, BookRow.id))
         .outerjoin(BookAuthorRow, BookAuthorRow.book_id == BookRow.id)
         .outerjoin(AuthorRow, AuthorRow.id == BookAuthorRow.author_id)
         .where(condition)
@@ -95,7 +101,7 @@ def find_book_details(session: Session, book_id: UUID) -> BookDetails | None:
     if book is None:
         return None
     collections = session.scalar(
-        select(func.count()).where(CollectionBookRow.book_id == book_id)
+        select(func.count()).where(CollectionItemRow.book_id == book_id)
     )
     return BookDetails(
         id=book_id,

@@ -13,6 +13,7 @@ from bookshelf.models.books.collection import (
     set_score,
 )
 from bookshelf.models.books.editing import add_book, delete_book, update_book
+from bookshelf.models.books.entries import in_collection, users_own
 from bookshelf.models.books.finding import (
     find_book,
     find_book_by_isbn,
@@ -100,6 +101,7 @@ __all__ = [
     "find_book_by_isbn",
     "find_book_details",
     "format_code",
+    "in_collection",
     "isbn_searches",
     "issn_of",
     "issue_of",
@@ -118,4 +120,5 @@ __all__ = [
     "unique_authors",
     "unique_categories",
     "update_book",
+    "users_own",
 ]

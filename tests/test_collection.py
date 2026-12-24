@@ -73,7 +73,9 @@ def _book(
 def _copies(app: Flask, user: User, book_id: UUID) -> int | None:
     with app.app_context(), raw(get_session()).cursor() as cur:
         cur.execute(
-            "SELECT COPIES FROM COLLECTION_BOOKS WHERE USER_ID = ? AND BOOK_ID = ?",
+            "SELECT i.COPIES FROM COLLECTION_ITEMS i "
+            "JOIN USERS u ON u.COLLECTION_ID = i.COLLECTION_ID "
+            "WHERE u.ID = ? AND i.BOOK_ID = ?",
             (user.id, book_id),
         )
         row = cur.fetchone()
@@ -84,7 +86,10 @@ def _collection(app: Flask, user: User) -> dict[UUID, tuple[int, bool]]:
     """The user's collection: each book's copies and read state."""
     with app.app_context(), raw(get_session()).cursor() as cur:
         cur.execute(
-            "SELECT BOOK_ID, COPIES, IS_READ FROM COLLECTION_BOOKS WHERE USER_ID = ?",
+            "SELECT i.BOOK_ID, i.COPIES, COALESCE(ub.IS_READ, FALSE) "
+            "FROM COLLECTION_ITEMS i JOIN USERS u ON u.COLLECTION_ID = i.COLLECTION_ID "
+            "LEFT JOIN USER_BOOKS ub ON ub.USER_ID = u.ID AND ub.BOOK_ID = i.BOOK_ID "
+            "WHERE u.ID = ?",
             (user.id,),
         )
         return {
@@ -215,7 +220,7 @@ def test_add_to_collection_passes_on_unexpected_database_errors(
 ):
     """Not taken for an unknown book or one already in the collection."""
     book_id = _book(db_app, other, "Emma")
-    fail_statement("INSERT INTO COLLECTION_BOOKS")
+    fail_statement("INSERT INTO COLLECTION_ITEMS")
 
     with db_app.app_context(), pytest.raises(DBAPIError, match="deadlock"):
         add_to_collection(get_session(), user.id, book_id)
@@ -226,17 +231,18 @@ def test_add_to_collection_passes_on_unexpected_database_errors(
 # Changes to a book that leaves the collection at the same moment: False, as
 # for a book never in it.
 CHANGES = {
-    "copies": ("UPDATE COLLECTION_BOOKS", lambda c, u, b: set_copies(c, u, b, 3)),
-    "read": ("UPDATE COLLECTION_BOOKS", lambda c, u, b: set_read(c, u, b, read=True)),
-    "remove": ("DELETE FROM COLLECTION_BOOKS", remove_from_collection),
+    "copies": ("UPDATE COLLECTION_ITEMS", lambda c, u, b: set_copies(c, u, b, 3)),
+    "read": ("UPDATE COLLECTION_ITEMS", lambda c, u, b: set_read(c, u, b, read=True)),
+    "remove": ("DELETE FROM COLLECTION_ITEMS", remove_from_collection),
 }
 
 
 def _remove_uncommitted(conn: RawConnection, user: User, book_id: UUID) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "DELETE FROM COLLECTION_BOOKS WHERE USER_ID = ? AND BOOK_ID = ?",
-            (user.id, book_id),
+            "DELETE FROM COLLECTION_ITEMS WHERE BOOK_ID = ? AND COLLECTION_ID = "
+            "(SELECT u.COLLECTION_ID FROM USERS u WHERE u.ID = ?)",
+            (book_id, user.id),
         )
 
 

@@ -151,8 +151,8 @@ class Author:
 @dataclass(frozen=True)
 class Book:
     """
-    A book as shown in the book lists. copies: how many the current user
-    owns, or None when the book is not in their collection; read: whether
+    A book as shown in the book lists. copies: how many the current user's
+    collection has, or None when the book is not in their collection; read: whether
     they have read it (False when it is not in their collection); score:
     their score of it, 1 to MAX_SCORE, or None. In the catalogue only:
     median_score, the median of every user's score (a half between two
@@ -192,7 +192,7 @@ class NewBook:
 class BookDetails:
     """
     A catalogue book with every field; categories in alphabetical order.
-    collections: how many users have it in their collection.
+    collections: how many collections have it (one shared by several users counts once).
     """
 
     id: UUID

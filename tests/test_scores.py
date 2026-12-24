@@ -122,7 +122,7 @@ def test_the_database_refuses_a_score_out_of_range(db_app, user, score):
         conn = raw(get_session())
         with pytest.raises(DBAPIError), conn.cursor() as cur:
             cur.execute(
-                "UPDATE COLLECTION_BOOKS SET SCORE = ? WHERE BOOK_ID = ?",
+                "UPDATE USER_BOOKS SET SCORE = ? WHERE BOOK_ID = ?",
                 (score, dune),
             )
 
@@ -306,7 +306,7 @@ def test_the_catalogue_says_when_a_book_has_no_scores(db_app, client, user):
 # Copying a collection
 
 
-def test_copy_collection_copies_the_scores(db_app, user, other):
+def test_copy_collection_copies_no_scores(db_app, user, other):
     dune = _book(db_app, user, "Dune")
     emma = _book(db_app, user, "Emma")
     _score(db_app, user, dune, 5)
@@ -317,11 +317,11 @@ def test_copy_collection_copies_the_scores(db_app, user, other):
     with db_app.app_context():
         copy_collection(get_session(), user.id, other.id, CopyMode.KEEP)
 
-    # Dune copied with its score; Emma, already the target's, keeps theirs.
-    assert _scores(db_app, other) == {"Dune": 5, "Emma": 1}
+    # Dune copied without a score; Emma, already the target's, keeps theirs.
+    assert _scores(db_app, other) == {"Dune": None, "Emma": 1}
 
 
-def test_copy_collection_replacing_copies_the_scores(db_app, user, other):
+def test_copy_collection_replacing_clears_the_scores(db_app, user, other):
     emma = _book(db_app, user, "Emma")
     with db_app.app_context():
         add_to_collection(get_session(), other.id, emma)
@@ -331,4 +331,4 @@ def test_copy_collection_replacing_copies_the_scores(db_app, user, other):
     with db_app.app_context():
         copy_collection(get_session(), user.id, other.id, CopyMode.REPLACE)
 
-    assert _scores(db_app, other) == {"Emma": 3}
+    assert _scores(db_app, other) == {"Emma": None}

@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, exists, insert, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -11,10 +11,16 @@ from bookshelf.db import (
     is_foreign_key_violation,
     is_unique_violation,
     read_committed,
-    retry_after_concurrent_delete,
+    retry_after_concurrent_change,
     try_change,
 )
-from bookshelf.db.orm import BookCategoryRow, BookRow, CollectionBookRow
+from bookshelf.db.orm import (
+    BookCategoryRow,
+    BookRow,
+    CollectionBookRow,
+    CollectionItemRow,
+)
+from bookshelf.models.books.entries import collection_of, save_user_book
 from bookshelf.models.books.isbn import normalise_isbn
 from bookshelf.models.books.links import (
     author_ids,
@@ -69,14 +75,11 @@ def _insert_book(
     insert_categories(session, book_id, book.categories)
     execute_change(
         session,
-        insert(CollectionBookRow).values(
-            user_id=user_id,
-            book_id=book_id,
-            copies=copies,
-            is_read=read,
-            score=score,
+        insert(CollectionItemRow).values(
+            collection_id=collection_of(user_id), book_id=book_id, copies=copies
         ),
     )
+    save_user_book(session, user_id, book_id, is_read=read, score=score)
 
 
 def add_book(
@@ -205,7 +208,7 @@ def delete_book(session: Session, book_id: UUID) -> DeletedBook:
 
     The transaction is its own and read committed, as in update_book.
     """
-    return retry_after_concurrent_delete(lambda: _delete_book(session, book_id))
+    return retry_after_concurrent_change(lambda: _delete_book(session, book_id))
 
 
 def _delete_book(session: Session, book_id: UUID) -> DeletedBook:
@@ -214,11 +217,20 @@ def _delete_book(session: Session, book_id: UUID) -> DeletedBook:
         if title is None:
             raise UnknownBookError(book_id)
         authors = author_ids(session, book_id)
+        # The rows collections had before 1.8.0, which nothing else deletes:
+        # a book in no collection any more may still have some.
+        execute_change(
+            session,
+            delete(CollectionBookRow).where(
+                CollectionBookRow.book_id == book_id,
+                ~exists().where(CollectionItemRow.book_id == book_id),
+            ),
+        )
         try:
             # Its BOOK_AUTHORS and BOOK_CATEGORIES rows go with it (ON DELETE CASCADE).
             result = try_change(session, delete(BookRow).where(BookRow.id == book_id))
         except DBAPIError as e:
-            # FK_COLLECTION_BOOKS_BOOK: someone owns it.
+            # FK_COLLECTION_ITEMS_BOOK: someone owns it.
             if is_foreign_key_violation(e):
                 raise BookInCollectionError(title) from e
             raise

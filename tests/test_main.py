@@ -206,8 +206,8 @@ def test_search_text_is_not_parsed_for_every_book(db_app, user, list_page):
         session = get_session()
         with raw(session).cursor() as cur:
             cur.execute(
-                "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID) "
-                "SELECT u.ID, b.ID FROM USERS u CROSS JOIN BOOKS b"
+                "INSERT INTO COLLECTION_ITEMS (COLLECTION_ID, BOOK_ID) "
+                "SELECT u.COLLECTION_ID, b.ID FROM USERS u CROSS JOIN BOOKS b"
             )
             session.commit()
             cur.execute("SET LOCAL track_functions = 'all'")
@@ -416,8 +416,8 @@ def test_list_without_a_search_does_not_run_the_search_condition(
         session = get_session()
         with raw(session).cursor() as cur:
             cur.execute(
-                "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID) "
-                "SELECT u.ID, b.ID FROM USERS u CROSS JOIN BOOKS b "
+                "INSERT INTO COLLECTION_ITEMS (COLLECTION_ID, BOOK_ID) "
+                "SELECT u.COLLECTION_ID, b.ID FROM USERS u CROSS JOIN BOOKS b "
                 "WHERE b.TITLE <> 'Book 3'"
             )
         session.commit()

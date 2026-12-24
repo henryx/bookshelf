@@ -209,7 +209,7 @@ Closing the dialog discards unsaved changes.
 
 **Copying a collection.** The details dialog also has a "Copy collection" form: the admin chooses another user and
 what happens to the books that user already has, then confirms. The copied books keep how many copies the first
-user owns and their score, and start unread: what someone has read is their own. The books the other user
+user owns, and start unread and without a score: what someone has read, and what they think of it, is their own. The books the other user
 already has keep their score. The first user's collection does not change. For
 the books the other user already has, the admin chooses one of:
 
@@ -377,7 +377,8 @@ Known limitations:
 
 ## Books
 
-Status: tables created by `init-db` (`BOOKS`, `AUTHORS`, `BOOK_AUTHORS`, `BOOK_TAGS`, `COLLECTION_BOOKS`). Books
+Status: tables created by `init-db` (`BOOKS`, `AUTHORS`, `BOOK_AUTHORS`, `BOOK_CATEGORIES`, `COLLECTIONS`,
+`COLLECTION_ITEMS`, `USER_BOOKS`). Books
 can be listed (see Main page, and "One author's books"), added (see "Adding a book"), edited (every field but
 the title, see "Editing a book"), kept in a collection (see "Your collection") and deleted by admins (see
 "Deleting a book"). Authors are
@@ -650,7 +651,7 @@ Decisions:
  - Only a book in nobody's collection can be deleted. For such a book the dialog says so, with how many
    collections hold it ("now 2"), instead of showing the button; the book's owners remove it from their
    collections first. A book added to a collection after the dialog was opened is refused when deleting, with
-   that message in the error banner: the database's foreign key (`FK_COLLECTION_BOOKS_BOOK`) decides, so no
+   that message in the error banner: the database's foreign key (`FK_COLLECTION_ITEMS_BOOK`) decides, so no
    book in a collection is ever lost.
  - Deleting asks for confirmation ("Delete “Dune”? This cannot be undone.") and removes the book for good, with
    its author links and categories. An author left without books is deleted too, as when editing a book.
@@ -734,6 +735,12 @@ It can be limited to one author's books (`/?author=<id>`, see "One author's book
 
 Decisions:
 
+ - A collection is a row of `COLLECTIONS`, its books and their copies `COLLECTION_ITEMS`; `USERS.COLLECTION_ID` says
+   which one is the user's. Several users can have the same one, though nothing in the app links them yet: they
+   would share its books and copies, each with their own read and score (`USER_BOOKS`, where a user may have no row
+   for a book they neither read nor scored). Removing a book removes it for all of them, with those rows.
+ - `COLLECTION_BOOKS` held all this up to 1.7.0. Nothing reads it any more; it stays until 1.9.0 so that 1.7.0
+   can serve while the schema is upgraded (revision `0008`).
  - The collection has its own page; the main page stays the whole catalogue.
  - The collection is the first page: logging in, finishing the first-run wizard, the top bar's title and the
    error page's "Back to Bookshelf" lead to it, since a user mostly works with their own books. It is at `/`;
@@ -752,11 +759,11 @@ Decisions:
    book.
  - Copies are between 1 and 999, as when adding a book. They are shown, not edited, in the rows: changing them
    is part of editing the book, so a row has no form of its own for them.
- - "Read" is the user's own: each user marks their copy (`COLLECTION_BOOKS.IS_READ`), and a book starts as not
+ - "Read" is the user's own: each user marks their copy (`USER_BOOKS.IS_READ`), and a book starts as not
    read, also when it is added to a collection. With htmx, ticking or unticking the checkbox saves it at once and
    the list reloads with "“Dune” marked as read." (or "not read"). Without JavaScript the row has a Save button
    for it, inside `<noscript>` so it is never shown otherwise. The catalogue shows no read status.
- - The score is the user's own too (`COLLECTION_BOOKS.SCORE`, 1 to 5, `NULL` until scored; the database checks
+ - The score is the user's own too (`USER_BOOKS.SCORE`, 1 to 5, `NULL` until scored; the database checks
    the range): only books in their collection can be scored, and removing a book removes its score. A book
    starts unscored. The five stars under the authors are submit buttons (`name="score"`, `value` 1 to 5,
    `aria-pressed` on the score's), so they work without JavaScript too; clicking one sets that score ("“Dune”

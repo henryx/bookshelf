@@ -347,7 +347,7 @@ def test_merge_passes_on_unexpected_database_errors(
 def _delete_book(conn: RawConnection, book_id: UUID) -> None:
     """Delete a book (out of its collection first), left uncommitted."""
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM COLLECTION_BOOKS WHERE BOOK_ID = ?", (book_id,))
+        cur.execute("DELETE FROM COLLECTION_ITEMS WHERE BOOK_ID = ?", (book_id,))
         cur.execute("DELETE FROM BOOKS WHERE ID = ?", (book_id,))
 
 

@@ -32,8 +32,8 @@ def copy_collection_command(
 ) -> None:
     """
     Copy a user's collection into another user's. Copied books keep their
-    copies and start unread; the source's collection is unchanged. Requires
-    admin credentials.
+    copies and start unread and without a score; the source's collection is
+    unchanged. Requires admin credentials.
     """
     session = get_session()
     admin = require_admin(session, admin_email, "Copy collection")

@@ -23,10 +23,12 @@ from bookshelf.db.orm import (
     AuthorRow,
     BookAuthorRow,
     BookRow,
-    CollectionBookRow,
+    CollectionItemRow,
+    UserBookRow,
     UUIDType,
 )
 from bookshelf.db.sql import book_matches
+from bookshelf.models.books.entries import in_collection, users_own
 from bookshelf.models.books.finding import books_from_rows
 from bookshelf.models.books.isbn import isbn_searches
 from bookshelf.models.books.model import (
@@ -38,10 +40,10 @@ from bookshelf.models.books.model import (
 )
 
 # A list page's query: BookListRow's columns, then the total. The author's
-# columns are None for a book without authors (an outer join), which their
-# types cannot tell.
+# columns are None for a book without authors, and IS_READ for one the user
+# has not marked (outer joins), which their types cannot tell.
 type _PageQuery = Select[
-    UUID, str, int | None, int | None, bool | None, int | None, str, str, UUID, int
+    UUID, str, int | None, int | None, bool, int | None, str, str, UUID, int
 ]
 # A column a list is sorted by, and one in its order.
 type _SortColumn = (
@@ -139,7 +141,7 @@ def _list_query(
     """
     The query for one page of books at an offset: the page of books (a CTE,
     p), then a row per author, in the page's order and each book's author order, with
-    the current user's copies and, last, the number of books matching the
+    the current user's copies, read and score and, last, the number of books matching the
     search on every page (TOTAL). With a search, the one scan it needs also
     counts them; without, they are counted apart, so an index in the list's
     order can give the page alone. With `collection`, only the books in the
@@ -165,13 +167,9 @@ def _list_query(
         ).where(*matches)
         if collection:
             page_query = (
-                page_query.add_columns(
-                    CollectionBookRow.copies,
-                    CollectionBookRow.is_read,
-                    CollectionBookRow.score,
-                )
-                .join(CollectionBookRow, CollectionBookRow.book_id == BookRow.id)
-                .where(CollectionBookRow.user_id == user_id)
+                page_query.add_columns(CollectionItemRow.copies)
+                .join(CollectionItemRow, CollectionItemRow.book_id == BookRow.id)
+                .where(in_collection(user_id))
             )
         page = (
             page_query.order_by(
@@ -188,22 +186,13 @@ def _list_query(
             .limit(page_size)
             .cte("p")
         )
-        copies, is_read, score = (
-            (page.c.copies, page.c.is_read, page.c.score)
-            if collection
-            else (
-                CollectionBookRow.copies,
-                CollectionBookRow.is_read,
-                CollectionBookRow.score,
-            )
-        )
         rows = select(
             page.c.id,
             page.c.title,
             page.c.publication_year,
-            copies,
-            is_read,
-            score,
+            page.c.copies if collection else CollectionItemRow.copies,
+            UserBookRow.is_read,
+            UserBookRow.score,
             AuthorRow.name,
             AuthorRow.surname,
             AuthorRow.id,
@@ -211,14 +200,12 @@ def _list_query(
         ).select_from(page)
         if not collection:
             rows = rows.outerjoin(
-                CollectionBookRow,
-                and_(
-                    CollectionBookRow.book_id == page.c.id,
-                    CollectionBookRow.user_id == user_id,
-                ),
+                CollectionItemRow,
+                and_(CollectionItemRow.book_id == page.c.id, in_collection(user_id)),
             )
         return (
-            rows.outerjoin(BookAuthorRow, BookAuthorRow.book_id == page.c.id)
+            rows.outerjoin(UserBookRow, users_own(user_id, page.c.id))
+            .outerjoin(BookAuthorRow, BookAuthorRow.book_id == page.c.id)
             .outerjoin(AuthorRow, AuthorRow.id == BookAuthorRow.author_id)
             .order_by(
                 *_order(sort, lambda name: page.c[name]), BookAuthorRow.sort_order
@@ -237,8 +224,8 @@ def _count_query(
     )
     if collection:
         query = query.join(
-            CollectionBookRow, CollectionBookRow.book_id == BookRow.id
-        ).where(CollectionBookRow.user_id == user_id)
+            CollectionItemRow, CollectionItemRow.book_id == BookRow.id
+        ).where(in_collection(user_id))
     return query
 
 
@@ -268,8 +255,8 @@ def _with_medians(session: Session, books: list[Book]) -> list[Book]:
     """The books with the median of every user's score of each, and their number."""
     scores: dict[UUID, list[int]] = {}
     for book_id, score in session.execute(
-        select(CollectionBookRow.book_id, CollectionBookRow.score).where(
-            CollectionBookRow.book_id.in_([book.id for book in books])
+        select(UserBookRow.book_id, UserBookRow.score).where(
+            UserBookRow.book_id.in_([book.id for book in books])
         )
     ):
         if score is not None:
@@ -295,7 +282,7 @@ def list_books(
     """
     One page of the catalogue, filtered by `search` (title, author or ISBN,
     ignoring case) and, when given, to the books of the author `author_id`,
-    with the copies `user_id` owns of each book. A page out of range gives
+    with the copies of each book in `user_id`'s collection. A page out of range gives
     the nearest existing page. Each book has the median of every user's
     score of it.
     """
