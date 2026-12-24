@@ -50,6 +50,22 @@ class NewAccountForm(FlaskForm):
         check_new_password(field.data or "")
 
 
+# Set once this process has warned of a wrong setup token.
+_WRONG_TOKEN_LOGGED_KEY = "bookshelf.wrong_setup_token_logged"
+
+
+def _log_wrong_token() -> None:
+    """Warn of this process's first only, so guessing cannot flood the log."""
+    if current_app.extensions.get(_WRONG_TOKEN_LOGGED_KEY):
+        current_app.logger.debug("Wrong setup token from %s", request.remote_addr)
+        return
+    current_app.logger.warning(
+        "Wrong setup token from %s (further ones are logged at debug level)",
+        request.remote_addr,
+    )
+    current_app.extensions[_WRONG_TOKEN_LOGGED_KEY] = True
+
+
 class SetupForm(NewAccountForm):
     """The first admin, created by whoever has the setup token."""
 
@@ -57,7 +73,7 @@ class SetupForm(NewAccountForm):
 
     def validate_setup_token(self, field: StringField) -> None:
         if not token_matches(field.data or "", current_app.config["SECRET_KEY"]):
-            current_app.logger.warning("Wrong setup token from %s", request.remote_addr)
+            _log_wrong_token()
             raise ValidationError("Wrong setup token.")
 
 

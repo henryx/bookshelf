@@ -1,3 +1,4 @@
+import logging
 from uuid import uuid4
 
 import pytest
@@ -236,6 +237,21 @@ def test_setup_rejects_wrong_token(empty_db_app: Flask, token: str):
     assert rv.status_code == 200
     assert 'class="error"' in rv.get_data(as_text=True)
     assert client.get("/").headers["Location"] == "/setup"
+
+
+def test_only_first_wrong_token_logs_a_warning(empty_db_app: Flask, caplog):
+    """Guessing cannot flood the log: the default level leaves DEBUG out."""
+    client = empty_db_app.test_client()
+
+    for _ in range(3):
+        client.post("/setup", data={**ADMIN, "setup_token": "wrong-token"})
+
+    levels = [
+        record.levelno
+        for record in caplog.records
+        if record.getMessage().startswith("Wrong setup token from 127.0.0.1")
+    ]
+    assert levels == [logging.WARNING, logging.DEBUG, logging.DEBUG]
 
 
 def test_setup_token_ignores_case_spaces_and_dashes(empty_db_app: Flask):

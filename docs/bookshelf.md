@@ -165,7 +165,8 @@ Decisions:
    themselves admin. The token is derived from `APP_SECRET_KEY` (HMAC-SHA256, 20 base32 characters in groups of
    five), so every worker and pod asks for the same one with no state to share; each process logs it (warning)
    the first time it serves the wizard, and `flask setup-token` shows it. Case, spaces and dashes are ignored
-   when it is typed. A wrong token is refused before anything is written, and logged with the client's IP.
+   when it is typed. A wrong token is refused before anything is written, and logged with the client's IP:
+   the first in each process as a warning, the others at debug level, so guessing cannot flood the log.
    The token stays the same while the secret key does, but it is good for nothing once an admin exists.
    The CLI (`init-db`, `create-admin`) stays available.
  - The check runs on requests, not when the app starts: every gunicorn worker must notice when setup is done,

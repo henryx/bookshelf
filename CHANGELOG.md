@@ -21,6 +21,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   runs on the upgraded database. **Everyone has to log in once more after the upgrade.**
 - **Changing your password:** a wrong current password counts as a failed login for your email and IP, so a
   stolen session cannot guess it without limit; over the login limits the change is refused (429).
+- **Setup wizard:** only the first wrong setup token in each process is logged as a warning, the others at debug
+  level, so guessing cannot flood the log.
 - **Permissions-Policy:** every response sends it: the camera (the barcode scan) only for the app's own pages,
   no microphone or geolocation.
 - **Faster book lists:** the catalogue and the collection no longer run the search condition on every book when
