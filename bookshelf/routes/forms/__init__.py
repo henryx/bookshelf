@@ -1,7 +1,7 @@
 """
 The Flask-WTF forms, by area: `users.py` (login, setup, users, account),
 `books.py` (a book, an author), `collection.py` (copies, read, import, copying
-a collection); `fields.py` holds what they share.
+and sharing a collection); `fields.py` holds what they share.
 """
 
 from bookshelf.routes.forms.books import (
@@ -14,6 +14,7 @@ from bookshelf.routes.forms.collection import (
     CopiesForm,
     CopyCollectionForm,
     ImportForm,
+    LinkCollectionForm,
     ReadForm,
     ScoreForm,
 )
@@ -34,6 +35,7 @@ __all__ = [
     "CopyCollectionForm",
     "EditBookForm",
     "ImportForm",
+    "LinkCollectionForm",
     "LoginForm",
     "NewAccountForm",
     "NewUserForm",

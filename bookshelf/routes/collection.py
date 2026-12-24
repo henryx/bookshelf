@@ -28,6 +28,7 @@ from bookshelf.models.books import (
     set_read,
     set_score,
 )
+from bookshelf.models.users import list_sharers
 from bookshelf.routes import htmx_redirect, is_htmx
 from bookshelf.routes.book_lists import (
     author_filter,
@@ -82,6 +83,8 @@ def _render_collection(
         list_error=error,
         form=BookForm(formdata=None),
         add_list="collection",
+        # Named on the page, above the list.
+        sharers=[] if partial else list_sharers(get_session(), current_user.id),
     )
 
 

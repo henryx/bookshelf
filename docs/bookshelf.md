@@ -219,8 +219,14 @@ the books the other user already has, the admin chooses one of:
  - *Replace their whole collection*: their books are removed first, so their collection becomes a copy of this one.
 
 The list then reloads saying what changed ("2 books added, 1 book removed"), and the copy is logged with the admin
-who made it. A collection cannot be copied to its own user (that user is not offered). The copy is one transaction:
-all of it or nothing.
+who made it. A collection cannot be copied to its own user, nor to one who shares it (they are not offered). The copy is
+one transaction: all of it or nothing.
+
+**Sharing a collection.** The details dialog has a "Shared collection" form. For a user with a collection of their
+own, the admin picks another user and confirms: the user's books are merged into the other's collection, which both
+then share (see "Your collection" for what that means), and the list reloads saying what changed ("1 book added, 2
+with more copies"). For a user who shares a collection, it names who with, and "Unlink", confirmed too, gives them
+an empty collection again; the books stay with the others. Only admins link and unlink, on the web only.
 
 **Creating a user.** A "Create user" button, on the right of the "Users" heading, opens a dialog asking for the
 email, the name and surname (optional) and the password (typed twice). New users are regular users; an admin makes them admins from their details.
@@ -268,6 +274,7 @@ The same operations are also available as CLI commands (see README):
 | Lock / unlock a user | `lock-user`, `unlock-user` |
 | Delete a user | `delete-user` (asks for confirmation) |
 | Set a user's name and surname | none: web only (the admin area, or the user's account page) |
+| Share a user's collection, or stop | none: web only |
 | Copy a user's collection to another user | `copy-collection` (`--mode keep`, `add` or `replace`; `replace` asks for confirmation) |
 
 Every CLI operation except `create-admin` requires valid admin credentials (correct password, `ADMIN` role, not
@@ -731,6 +738,7 @@ The books the user owns, from the shared catalogue: the same list as the main pa
 showing only their books. Each row shows the user's score of the book (five stars), the number of copies
 ("Copies · 2", read-only: they are changed in the book's dialog, see "Editing a book"), a "Read" checkbox and a
 "Remove" button.
+When other users share the collection, the page names them under its title (name and surname, or email).
 It can be limited to one author's books (`/?author=<id>`, see "One author's books").
 
 Decisions:
@@ -739,7 +747,7 @@ Decisions:
    which one is the user's. Several users can have the same one: they share its books and copies, each with their
    own read and score (`USER_BOOKS`, where a user may have no row for a book they neither read nor scored).
    Removing a book removes it for all of them, with those rows.
- - Linking a user to another's collection (`link_collection`; no page does it yet) merges their books into it, the
+ - Linking a user to another's collection (`link_collection`) merges their books into it, the
    copies of a book in both added up (999 at most), and deletes their old collection. They keep their read and
    score. A user who already shares a collection has to be unlinked first: its books are not theirs alone to take
    along.

@@ -7,6 +7,7 @@ from flask.cli import with_appcontext
 from bookshelf.cli.common import admin_email_option, require_admin, require_user
 from bookshelf.db import get_session
 from bookshelf.models.books import CopyMode, copy_collection
+from bookshelf.models.users import list_sharers
 
 __all__ = ["copy_collection_command"]
 
@@ -41,6 +42,10 @@ def copy_collection_command(
     target = require_user(session, target_email)
     if source.id == target.id:
         raise click.ClickException("A collection cannot be copied to its own user")
+    if target.id in {user.id for user in list_sharers(session, source.id)}:
+        raise click.ClickException(
+            f"{source.email} and {target.email} share the same collection"
+        )
     copy_mode = CopyMode(mode.upper())
     if copy_mode is CopyMode.REPLACE and not yes:
         click.confirm(

@@ -1,0 +1,35 @@
+{# Who shares a user's collection, and linking or unlinking them: part of the user's details, and the htmx response to a link with errors. #}
+{% from "_field_errors.html" import field_errors %}
+{% set action = url_for("admin.unlink_user" if sharers else "admin.link_user", user_id=user.id) %}
+<form id="link-collection-form" class="card link-collection" method="post"
+      action="{{ action }}" hx-post="{{ action }}"
+      hx-target="this" hx-swap="outerHTML"
+      {% if sharers %}
+      hx-confirm="Unlink {{ user.email }}? They start again with an empty collection: the books stay with the others, and their read marks and scores are deleted."
+      {% else %}
+      hx-confirm="Link {{ user.email }}? Their books are merged into the other user’s collection, which they then share."
+      {% endif %}
+      hx-indicator="#link-indicator" hx-disabled-elt="find button"
+      aria-labelledby="link-collection-title">
+  {# Not hidden_tag(): its csrf_token id would repeat the edit form's in the same dialog. #}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h3 id="link-collection-title">Shared collection</h3>
+  {% for error in link_form.form_errors %}
+    <p class="error" role="alert">{{ error }}</p>
+  {% endfor %}
+
+  {% if sharers %}
+    <p>Shared with {{ sharers | map(attribute="email") | join(", ") }}.</p>
+    <p class="hint">Unlinked, this user starts again with an empty collection. The books stay with the others.</p>
+    <button type="submit">Unlink</button>
+    <span id="link-indicator" class="htmx-indicator">Unlinking…</span>
+  {% else %}
+    <p class="hint">Merges this user’s books into another user’s collection, which both then share: the same books
+      and copies, each with their own read marks and scores.</p>
+    <label for="link-target">{{ link_form.target.label.text }}</label>
+    {{ link_form.target(id="link-target", **field_aria("link-target", link_form.target.errors)) }}
+    {{ field_errors("link-target", link_form.target.errors) }}
+    <button type="submit">Link</button>
+    <span id="link-indicator" class="htmx-indicator">Linking…</span>
+  {% endif %}
+</form>

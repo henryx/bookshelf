@@ -1489,7 +1489,8 @@ dialog .card {
   border-top: 1px solid var(--rule);
 }
 
-.copy-collection {
+.copy-collection,
+.link-collection {
   margin-top: 1.5rem;
 }
 

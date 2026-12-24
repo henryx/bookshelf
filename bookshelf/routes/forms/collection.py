@@ -1,4 +1,4 @@
-"""A user's collection: copies, read, score, CSV import, and copying it to another user."""
+"""A user's collection: copies, read, score, CSV import, copying it to another user and sharing it."""
 
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField, FileRequired
@@ -8,7 +8,14 @@ from wtforms.validators import InputRequired, NumberRange
 from bookshelf.models.books import MAX_SCORE, CopyMode
 from bookshelf.routes.forms.fields import copies_field
 
-__all__ = ["CopiesForm", "CopyCollectionForm", "ImportForm", "ReadForm", "ScoreForm"]
+__all__ = [
+    "CopiesForm",
+    "CopyCollectionForm",
+    "ImportForm",
+    "LinkCollectionForm",
+    "ReadForm",
+    "ScoreForm",
+]
 
 
 class CopiesForm(FlaskForm):
@@ -50,7 +57,7 @@ class ImportForm(FlaskForm):
 class CopyCollectionForm(FlaskForm):
     """
     Copy a user's collection into another user's: the route sets the target
-    choices (every other user, after an empty "choose" one).
+    choices (every user with another collection, after an empty "choose" one).
     """
 
     target = SelectField("Copy to", validators=[InputRequired("Choose a user.")])
@@ -67,3 +74,12 @@ class CopyCollectionForm(FlaskForm):
         ],
         default=CopyMode.KEEP.value,
     )
+
+
+class LinkCollectionForm(FlaskForm):
+    """
+    Make a user share another's collection: the route sets the target
+    choices (every other user, after an empty "choose" one).
+    """
+
+    target = SelectField("Link to", validators=[InputRequired("Choose a user.")])

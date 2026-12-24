@@ -147,6 +147,9 @@ under any book, opens their books: in the catalogue (`/catalogue?author=<id>`), 
 Admins manage users in the web app: the "Admin" link in the account menu (top right) opens the users list.
 "Create user" opens a dialog to add a regular user, and clicking a user's email opens a dialog to change their
 role, lock state, how they log in or password, or to delete them. The same operations are available from the CLI.
+The same dialog makes a user share another user's collection (e.g. a household's shelf): their books are merged, and
+both then see and change the same books and copies, each with their own read marks and scores. "Unlink" gives the user
+an empty collection of their own again. This is on the web only.
 Deleting or demoting an admin is refused when no other admin would remain.
 
 ### Logging in with Google

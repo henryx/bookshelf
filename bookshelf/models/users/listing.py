@@ -52,3 +52,17 @@ def list_users(session: Session) -> list[User]:
         row_to_user(row)
         for row in session.scalars(select(UserRow).order_by(UserRow.email))
     ]
+
+
+def list_sharers(session: Session, user_id: UUID) -> list[User]:
+    """The other users who share the user's collection, by email."""
+    theirs = select(UserRow.collection_id).where(UserRow.id == user_id)
+    query = (
+        select(UserRow)
+        .where(
+            UserRow.collection_id == theirs.scalar_subquery().correlate(None),
+            UserRow.id != user_id,
+        )
+        .order_by(UserRow.email)
+    )
+    return [row_to_user(row) for row in session.scalars(query)]

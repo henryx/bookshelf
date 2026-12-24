@@ -9,7 +9,7 @@ from sqlalchemy import insert
 from bookshelf.db import get_session
 from bookshelf.db.orm import LoginFailureRow
 from bookshelf.db.sql import minutes_ago as database_minutes_ago
-from bookshelf.models.books import NewBook, add_book
+from bookshelf.models.books import NewBook, add_book, link_collection
 from bookshelf.models.users import (
     AuthMethod,
     LastAdminError,
@@ -958,6 +958,19 @@ def test_copy_collection_rejects_invalid_arguments(
     assert message in rv.output
     assert _owned(db_app, target) == {"Ulysses": 1}
     assert _owned(db_app, user) == {"Dune": 2, "Emma": 1}
+
+
+def test_copy_collection_between_users_of_the_same_one(
+    db_app: Flask, admin: User, user: User, target: User, user_books: None
+):
+    with db_app.app_context():
+        link_collection(get_session(), target.id, user.id)
+
+    rv = _copy(db_app, user.email, target.email, "--mode", "replace")
+
+    assert rv.exit_code != 0
+    assert f"{user.email} and {target.email} share the same collection" in rv.output
+    assert _owned(db_app, user) == {"Dune": 2, "Emma": 1, "Ulysses": 1}
 
 
 def test_copy_collection_rejects_wrong_admin_password(

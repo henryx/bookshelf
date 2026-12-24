@@ -14,7 +14,13 @@ from werkzeug.wrappers import Response as BaseResponse
 from wtforms import SelectChoice
 
 from bookshelf.db import get_session
-from bookshelf.models.books import CopyMode, copy_collection
+from bookshelf.models.books import (
+    AlreadyLinkedError,
+    CopyMode,
+    copy_collection,
+    link_collection,
+    unlink_collection,
+)
 from bookshelf.models.users import (
     AuthMethod,
     LastAdminError,
@@ -26,11 +32,17 @@ from bookshelf.models.users import (
     create_user,
     delete_user,
     find_by_id,
+    list_sharers,
     list_users,
     update_user,
 )
 from bookshelf.routes import htmx_redirect, is_htmx
-from bookshelf.routes.forms import CopyCollectionForm, NewUserForm, UserForm
+from bookshelf.routes.forms import (
+    CopyCollectionForm,
+    LinkCollectionForm,
+    NewUserForm,
+    UserForm,
+)
 from bookshelf.routes.sessions import log_in
 
 __all__ = ["admin_route"]
@@ -116,19 +128,38 @@ def _user_form(user: User, *, from_request: bool = True) -> UserForm:
     return UserForm(formdata=None, data=data)
 
 
-def _copy_form(user: User, *, from_request: bool = True) -> CopyCollectionForm:
-    """The form copying the user's collection, offering every other user."""
-    form = CopyCollectionForm() if from_request else CopyCollectionForm(formdata=None)
-    form.target.choices = [SelectChoice("", "Choose a user…")] + [
+def _user_choices(*excluded: User) -> list[SelectChoice]:
+    """Every user but those, after an empty "choose" one."""
+    ids = {user.id for user in excluded}
+    return [SelectChoice("", "Choose a user…")] + [
         SelectChoice(str(other.id), other.email)
         for other in list_users(get_session())
-        if other.id != user.id
+        if other.id not in ids
     ]
+
+
+def _copy_form(user: User, *, from_request: bool = True) -> CopyCollectionForm:
+    """
+    The form copying the user's collection, offering every other user but
+    those who share it.
+    """
+    form = CopyCollectionForm() if from_request else CopyCollectionForm(formdata=None)
+    form.target.choices = _user_choices(user, *list_sharers(get_session(), user.id))
+    return form
+
+
+def _link_form(user: User, *, from_request: bool = True) -> LinkCollectionForm:
+    """The form linking the user to another's collection, offering every other user."""
+    form = LinkCollectionForm() if from_request else LinkCollectionForm(formdata=None)
+    form.target.choices = _user_choices(user)
     return form
 
 
 def _render_user(
-    form: UserForm, user: User, copy_form: CopyCollectionForm | None = None
+    form: UserForm,
+    user: User,
+    copy_form: CopyCollectionForm | None = None,
+    link_form: LinkCollectionForm | None = None,
 ) -> str:
     """
     Full page without htmx. With htmx, a GET fills the edit dialog (forms and
@@ -136,16 +167,26 @@ def _render_user(
     """
     if copy_form is None:
         copy_form = _copy_form(user, from_request=False)
+    if link_form is None:
+        link_form = _link_form(user, from_request=False)
     if not is_htmx():
         template = "admin/user.html"
     elif request.method == "GET":
         template = "admin/_user_details.html"
     elif copy_form.errors or copy_form.form_errors:
         template = "admin/_copy_collection_form.html"
+    elif link_form.errors or link_form.form_errors:
+        template = "admin/_link_collection_form.html"
     else:
         template = "admin/_user_form.html"
     return render_template(
-        template, form=form, copy_form=copy_form, user=user, is_self=_is_self(user)
+        template,
+        form=form,
+        copy_form=copy_form,
+        link_form=link_form,
+        sharers=list_sharers(get_session(), user.id),
+        user=user,
+        is_self=_is_self(user),
     )
 
 
@@ -279,4 +320,53 @@ def copy_user_collection(user_id: UUID) -> BaseResponse | str:
     flash(
         f"Collection of {user.email} copied to {target.email}: {copied.summary(mode)}."
     )
+    return htmx_redirect(url_for("admin.users"))
+
+
+@admin_route.post("/users/<uuid:user_id>/link-collection")
+def link_user(user_id: UUID) -> BaseResponse | str:
+    """Merge the user's books into another user's collection, which both then share."""
+    user = _user_or_404(user_id)
+    form = _link_form(user)
+    if not form.validate_on_submit():
+        return _render_user(_user_form(user, from_request=False), user, link_form=form)
+    target = find_by_id(get_session(), UUID(form.target.data))
+    if target is None:
+        # Deleted since the form was shown.
+        form.form_errors.append("That user no longer exists.")
+        return _render_user(_user_form(user, from_request=False), user, link_form=form)
+    try:
+        linked = link_collection(get_session(), user.id, target.id)
+    except AlreadyLinkedError as e:
+        # Linked since the form was shown.
+        form.form_errors.append(str(e))
+        return _render_user(_user_form(user, from_request=False), user, link_form=form)
+    current_app.logger.info(
+        "User %s linked to the collection of %s by admin %s: %s",
+        user.email,
+        target.email,
+        current_user.email,
+        linked,
+    )
+    flash(
+        f"User {user.email} linked to the collection of {target.email}: "
+        f"{linked.summary(CopyMode.ADD)}."
+    )
+    return htmx_redirect(url_for("admin.users"))
+
+
+@admin_route.post("/users/<uuid:user_id>/unlink-collection")
+def unlink_user(user_id: UUID) -> BaseResponse:
+    """Give the user an empty collection in place of the one they share."""
+    user = _user_or_404(user_id)
+    if unlink_collection(get_session(), user.id):
+        current_app.logger.info(
+            "User %s unlinked from their shared collection by admin %s",
+            user.email,
+            current_user.email,
+        )
+        flash(f"User {user.email} unlinked: their collection is now empty.")
+    else:
+        # Unlinked, or the others gone, since the page was shown.
+        flash(f"User {user.email} shares their collection with nobody.")
     return htmx_redirect(url_for("admin.users"))

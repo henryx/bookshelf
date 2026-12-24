@@ -192,6 +192,13 @@ def test_copy_collection(admin: FlaskClient, user: User):
     _assert_errors_tied(rv.get_data(as_text=True), 2)
 
 
+def test_link_collection(admin: FlaskClient, user: User):
+    rv = admin.post(
+        f"/admin/users/{user.id}/link-collection", data={"target": ""}, headers=HTMX
+    )
+    _assert_errors_tied(rv.get_data(as_text=True), 1)
+
+
 def test_rename_author(reader: FlaskClient, db_app: Flask, dune: UUID):
     with db_app.app_context():
         (entry,) = list_authors(get_session(), "Herbert").authors
