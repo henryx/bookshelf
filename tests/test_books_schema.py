@@ -64,7 +64,9 @@ def _add_author(conn: RawConnection, surname: str, name: str = "") -> UUID:
 def _add_to_collection(conn: RawConnection, user: User, book_id: UUID) -> None:
     _run(
         conn,
-        "INSERT INTO COLLECTION_BOOKS (USER_ID, BOOK_ID) VALUES (?, ?)",
+        "INSERT INTO COLLECTION_ITEMS (COLLECTION_ID, BOOK_ID) "
+        "SELECT u.COLLECTION_ID, b.ID FROM USERS u CROSS JOIN BOOKS b "
+        "WHERE u.ID = ? AND b.ID = ?",
         (user.id, book_id),
     )
 
@@ -296,13 +298,13 @@ def test_category_must_be_non_blank_and_trimmed(conn: RawConnection, category: s
 def test_collection_holds_one_copy_by_default(conn: RawConnection, user: User):
     _add_to_collection(conn, user, _add_book(conn))
 
-    assert _count(conn, "SELECT COPIES FROM COLLECTION_BOOKS") == 1
+    assert _count(conn, "SELECT COPIES FROM COLLECTION_ITEMS") == 1
 
 
 def test_collection_needs_at_least_one_copy(conn: RawConnection, user: User):
     _add_to_collection(conn, user, _add_book(conn))
 
-    assert _refused(conn, "UPDATE COLLECTION_BOOKS SET COPIES = 0")
+    assert _refused(conn, "UPDATE COLLECTION_ITEMS SET COPIES = 0")
 
 
 def test_book_in_a_collection_cannot_be_deleted(conn: RawConnection, user: User):
@@ -318,7 +320,7 @@ def test_deleting_a_user_empties_their_collection(conn: RawConnection, user: Use
 
     _run(conn, "DELETE FROM USERS WHERE ID = ?", (user.id,))
 
-    assert _count(conn, "SELECT COUNT(*) FROM COLLECTION_BOOKS") == 0
+    assert _count(conn, "SELECT COUNT(*) FROM COLLECTION_ITEMS") == 0
     assert _count(conn, "SELECT COUNT(*) FROM BOOKS WHERE ID = ?", (book_id,)) == 1
 
 

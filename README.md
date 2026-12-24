@@ -414,13 +414,14 @@ it, and a test checks that every mapped table and column is in the schema the mi
   `0008` adds the tables of collections users can share (`COLLECTIONS`, `COLLECTION_ITEMS`, `USER_BOOKS` and
   `USERS.COLLECTION_ID`), filled from `COLLECTION_BOOKS` and kept up to date with it by triggers, one way only;
   `0009` empties `COLLECTION_BOOKS`, unused since 1.8.0, drops the trigger that copied it, makes
-  `USERS.COLLECTION_ID` `NOT NULL` and drops PostgreSQL's `BOOK_MATCHES`, which `MATCHING_BOOKS` replaced.
+  `USERS.COLLECTION_ID` `NOT NULL` and drops PostgreSQL's `BOOK_MATCHES`, which `MATCHING_BOOKS` replaced;
+  `0010` drops `COLLECTION_BOOKS`.
   The same DDL runs on PostgreSQL, but for what `POSTGRESQL_COLLATIONS` and `POSTGRESQL_INDEXES` replace (a
   `UNICODE_CI` collation instead of the `UUID` domain, PostgreSQL having a UUID type; the descending index's
   syntax). A `SchemaChange`'s SQL can be one statement for both or one per backend (`bookshelf/db/changes.py`),
   and `bookshelf/db/catalog.py` looks objects up in either's catalog.
   Every schema change since is a new revision; never change a released one. Make one with
-  `uv run alembic revision -m "what it does" --rev-id 0010` (numbered in order), from `script.py.mako`.
+  `uv run alembic revision -m "what it does" --rev-id 0011` (numbered in order), from `script.py.mako`.
 - **Guarded changes.** A revision is a list of `SchemaChange`s (`bookshelf/db/changes.py`): each has a check
   (`bookshelf/db/catalog.py`: does the column or constraint exist?), the DDL applying it and the DDL undoing it,
   and commits on its own. `upgrade` applies them in order, skipping those already made; `downgrade` undoes them in

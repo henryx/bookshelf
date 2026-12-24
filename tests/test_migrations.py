@@ -287,7 +287,7 @@ def test_a_failed_revisions_uncommitted_work_is_discarded(
 @pytest.mark.firebird  # releases before 1.5.0 ran on Firebird only
 def test_a_database_at_schema_version_1_is_stamped(empty_db_app: Flask, migrations):
     """Releases 1.2.0 to 1.4.x leave SCHEMA_VERSION 1: revision 0002."""
-    migrations()
+    migrations(last="0002")
     with empty_db_app.app_context():
         _init()
         _run(
@@ -304,6 +304,9 @@ def test_a_database_at_schema_version_1_is_stamped(empty_db_app: Flask, migratio
         assert step.calls == ["upgrade"]
         assert _setting(_conn(), "SCHEMA_VERSION") == "1"
         assert not _behind()
+        # Every revision since was applied, in order.
+        assert _has_column("USERS", "COLLECTION_ID")
+        assert not _has_column("COLLECTION_BOOKS", "BOOK_ID")
 
 
 @pytest.mark.firebird  # releases before 1.5.0 ran on Firebird only

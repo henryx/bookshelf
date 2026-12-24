@@ -280,32 +280,8 @@ def _assert_complete_schema(conn: RawConnection) -> None:
     )
     assert _index_columns(conn, "IDX_BOOK_CATEGORIES_CATEGORY") == ["CATEGORY"]
 
-    assert _columns(conn, "COLLECTION_BOOKS") == [
-        "USER_ID",
-        "BOOK_ID",
-        "COPIES",
-        "IS_READ",
-        "SCORE",
-    ]
-    assert _domain(conn, "COLLECTION_BOOKS", "USER_ID") == "UUID"
-    assert _domain(conn, "COLLECTION_BOOKS", "BOOK_ID") == "UUID"
-    assert _constraints(conn, "COLLECTION_BOOKS") == {
-        "PK_COLLECTION_BOOKS": "PRIMARY KEY",
-        "CHK_COLLECTION_BOOKS_COPIES": "CHECK",
-        "CHK_COLLECTION_BOOKS_SCORE": "CHECK",
-        "FK_COLLECTION_BOOKS_USER": "FOREIGN KEY",
-        "FK_COLLECTION_BOOKS_BOOK": "FOREIGN KEY",
-    }
-    assert _reference(conn, "FK_COLLECTION_BOOKS_USER") == (
-        "USER_ID",
-        "USERS",
-        "CASCADE",
-    )
-    assert _reference(conn, "FK_COLLECTION_BOOKS_BOOK") == (
-        "BOOK_ID",
-        "BOOKS",
-        "RESTRICT",
-    )
+    # Dropped by revision 0010.
+    assert _columns(conn, "COLLECTION_BOOKS") == []
 
     assert _columns(conn, "COLLECTIONS") == ["ID", "CREATED_AT"]
     assert _constraints(conn, "COLLECTIONS") == {"PK_COLLECTIONS": "PRIMARY KEY"}

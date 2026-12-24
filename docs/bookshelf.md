@@ -757,9 +757,9 @@ Decisions:
    back: whichever comes second waits for the other, and runs again when the database refuses it.
  - Two users leaving a collection at the same instant, one of them deleted, can leave it with no user, and its books
    could not be deleted from the catalogue: every `init-db` deletes such collections (`delete_unused_collections`).
- - `COLLECTION_BOOKS` held all this up to 1.7.0. Revision `0009` (1.9.0) empties it and drops the trigger copying it
-   to the new tables, so 1.7.0 has to be upgraded to 1.8.0 first. 1.10.0 will drop it, not 1.9.0: deleting a
-   catalogue book in 1.8.0 still deletes the book's rows from it.
+ - `COLLECTION_BOOKS` held all this up to 1.7.0. Revision `0009` (1.9.0) emptied it and dropped the trigger copying
+   it to the new tables, and `0010` (1.10.0) drops it, a release later because deleting a catalogue book in 1.8.0
+   still deleted the book's rows from it. So databases go through 1.8.0, then 1.9.0, one release at a time.
  - The collection has its own page; the main page stays the whole catalogue.
  - The collection is the first page: logging in, finishing the first-run wizard, the top bar's title and the
    error page's "Back to Bookshelf" lead to it, since a user mostly works with their own books. It is at `/`;
