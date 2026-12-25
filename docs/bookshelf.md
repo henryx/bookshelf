@@ -198,6 +198,7 @@ other users do not see it. It opens the users list: a table with each user's ema
 or admin), how they log in, status (active or locked) and last login: the date and time (to the minute, in UTC) of
 their last successful login, with a password or Google, or "Never". Failed and refused logins do not count. The time
 is the app's clock in UTC, so it reads the same whatever the database server's time zone (Firebird 3 has none).
+A "Linked" label beside the email marks the users who share their collection with another.
 
 **Editing a user.** Clicking an email opens the user's details in a modal dialog over the list. The email is shown but
 cannot be changed: it is the login, so a wrong email means deleting the user and creating them again. The name and
@@ -760,7 +761,8 @@ The books the user owns, from the shared catalogue: the same list as the main pa
 showing only their books. Each row shows the user's score of the book (five stars), the number of copies
 ("Copies · 2", read-only: they are changed in the book's dialog, see "Editing a book"), a "Read" checkbox and a
 "Remove" button.
-When other users share the collection, the page names them under its title (name and surname, or email).
+When other users share the collection, a "Linked" label stands beside its title, and the page names them under it
+(name and surname, or email).
 It can be limited to one author's books (`/?author=<id>`, see "One author's books").
 
 Decisions:

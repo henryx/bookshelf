@@ -934,6 +934,22 @@ a.author-name:focus-visible {
   background: var(--paper-raised);
 }
 
+/* A collection several users share: beside its title, and in the users table. */
+.linked-label {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.25rem;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
 /* The add-book form's offer of the book whose ISBN was typed. */
 .existing-book p {
   margin: 0;

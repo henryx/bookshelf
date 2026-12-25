@@ -6,6 +6,11 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 ## Unreleased
 
+### New
+
+- **Linked collections:** a "Linked" label marks the users who share a collection in the admin's users table, and
+  stands beside the title of a shared collection on its page.
+
 ### Changes
 
 - `init-db` records the version of Bookshelf it ran from in the `SETTINGS` table (`APP_VERSION`).

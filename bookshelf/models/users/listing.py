@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from bookshelf.db.orm import UserRow
@@ -66,3 +66,15 @@ def list_sharers(session: Session, user_id: UUID) -> list[User]:
         .order_by(UserRow.email)
     )
     return [row_to_user(row) for row in session.scalars(query)]
+
+
+def linked_user_ids(session: Session) -> set[UUID]:
+    """The users who share their collection with another."""
+    shared = (
+        select(UserRow.collection_id)
+        .group_by(UserRow.collection_id)
+        .having(func.count() > 1)
+    )
+    return set(
+        session.scalars(select(UserRow.id).where(UserRow.collection_id.in_(shared)))
+    )

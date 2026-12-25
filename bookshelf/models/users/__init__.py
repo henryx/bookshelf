@@ -18,6 +18,7 @@ from bookshelf.models.users.listing import (
     admin_exists,
     find_by_email,
     find_by_id,
+    linked_user_ids,
     list_sharers,
     list_users,
 )
@@ -65,6 +66,7 @@ __all__ = [
     "find_by_id",
     "find_by_session_id",
     "google_login",
+    "linked_user_ids",
     "list_sharers",
     "list_users",
     "prune_login_failures",

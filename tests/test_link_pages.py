@@ -20,6 +20,7 @@ from bookshelf.models.users import (
     User,
     create_user,
     delete_user,
+    linked_user_ids,
     list_sharers,
     list_users,
 )
@@ -83,7 +84,25 @@ def _form(html: str, form_id: str) -> str:
     return found[0]
 
 
+def _label_near(html: str, text: str, tag: str) -> bool:
+    """Whether the `tag` element holding `text` also has the "Linked" label."""
+    found = [
+        e for e in re.findall(rf"<{tag}>.*?</{tag}>", html, re.DOTALL) if text in e
+    ]
+    assert len(found) == 1
+    return '<span class="linked-label">Linked</span>' in found[0]
+
+
 # Model
+
+
+def test_linked_user_ids(db_app, admin, ann, bob, linked):
+    with db_app.app_context():
+        assert linked_user_ids(get_session()) == {ann.id, bob.id}
+
+        unlink_collection(get_session(), bob.id)
+
+        assert linked_user_ids(get_session()) == set()
 
 
 def test_list_sharers(db_app, ann, bob, linked):
@@ -118,6 +137,14 @@ def test_details_of_a_user_who_shares_offer_only_unlinking(admin, ann, bob, link
     assert "<select" not in form
     # Nor copying to a user of the same collection.
     assert f'value="{ann.id}"' not in _form(html, "copy-collection-form")
+
+
+def test_the_users_table_labels_linked_users(admin, ann, bob, linked):
+    html = admin.get("/admin/users").get_data(as_text=True)
+
+    assert _label_near(html, ann.email, "tr")
+    assert _label_near(html, bob.email, "tr")
+    assert not _label_near(html, "boss@example.com", "tr")
 
 
 # Linking
@@ -243,10 +270,16 @@ def test_copy_to_a_user_of_the_same_collection_is_refused(
 def test_the_collection_names_who_shares_it(db_client, ann, bob, linked, password):
     db_client.post("/login", data={"email": ann.email, "password": password})
 
-    assert "Shared with Bob Smith:" in db_client.get("/").get_data(as_text=True)
+    html = db_client.get("/").get_data(as_text=True)
+
+    assert "Shared with Bob Smith:" in html
+    assert _label_near(html, "Your collection", "h2")
 
 
 def test_a_personal_collection_names_nobody(db_client, ann, bob, password):
     db_client.post("/login", data={"email": ann.email, "password": password})
 
-    assert "Shared with" not in db_client.get("/").get_data(as_text=True)
+    html = db_client.get("/").get_data(as_text=True)
+
+    assert "Shared with" not in html
+    assert not _label_near(html, "Your collection", "h2")

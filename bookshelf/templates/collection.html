@@ -15,7 +15,7 @@
     <p><a href="{{ url_for('collection.index') }}">All your books</a> ·
       <a href="{{ url_for('main.index', author=author.id) }}">All books by {{ author.author }}</a></p>
   {% else %}
-    <h2>Your collection</h2>
+    <h2>Your collection{% if sharers %} <span class="linked-label">Linked</span>{% endif %}</h2>
   {% endif %}
   {% if sharers %}
     <p class="hint">Shared with {% for sharer in sharers %}{{ sharer.full_name or sharer.email }}{{ ", " if not loop.last }}{% endfor %}:

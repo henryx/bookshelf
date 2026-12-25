@@ -21,6 +21,7 @@
             <a href="{{ url_for('admin.user_details', user_id=user.id) }}"
                hx-get="{{ url_for('admin.user_details', user_id=user.id) }}"
                hx-target="#user-dialog-body" hx-indicator="closest tr">{{ user.email }}</a>
+            {% if user.id in linked_ids %}<span class="linked-label">Linked</span>{% endif %}
             <span class="htmx-indicator">…</span>
           </td>
           <td>{{ user.full_name or "" }}</td>

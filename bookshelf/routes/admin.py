@@ -32,6 +32,7 @@ from bookshelf.models.users import (
     create_user,
     delete_user,
     find_by_id,
+    linked_user_ids,
     list_sharers,
     list_users,
     update_user,
@@ -82,8 +83,12 @@ def _is_self(user: User) -> bool:
 def _render_users(form: NewUserForm) -> str:
     if is_htmx():
         return render_template("admin/_create_user_form.html", form=form)
+    session = get_session()
     return render_template(
-        "admin/users.html", form=form, users=list_users(get_session())
+        "admin/users.html",
+        form=form,
+        users=list_users(session),
+        linked_ids=linked_user_ids(session),
     )
 
 
