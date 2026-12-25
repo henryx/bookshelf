@@ -294,6 +294,57 @@ def test_update_an_unknown_book(db_app):
         _update(db_app, uuid4(), volume="1")
 
 
+def _save_volume(book_id: UUID, isbn: str | None = None) -> Callable[..., None]:
+    return lambda session: update_book(
+        session,
+        book_id,
+        authors=(Author("Frank", "Herbert"),),
+        publisher=None,
+        publication_year=None,
+        series=None,
+        volume="2",
+        plot=None,
+        categories=(),
+        isbn=isbn,
+    )
+
+
+def test_update_a_book_someone_else_is_saving(db_app, user, other_conn, race):
+    book_id = _book(db_app, user, NewBook("Dune"))
+    with other_conn.cursor() as cur:
+        cur.execute("UPDATE BOOKS SET VOLUME = '1' WHERE ID = ?", (book_id,))
+
+    race(_save_volume(book_id), "UPDATE BOOKS")
+
+    details = _details(db_app, book_id)
+    assert details.volume == "2"
+    assert details.authors == (Author("Frank", "Herbert"),)
+
+
+def test_update_a_book_deleted_meanwhile_is_unknown(db_app, user, other_conn, race):
+    book_id = _book(db_app, user, NewBook("Dune"))
+    with db_app.app_context():
+        remove_from_collection(get_session(), user.id, book_id)
+    with other_conn.cursor() as cur:
+        cur.execute("DELETE FROM BOOKS WHERE ID = ?", (book_id,))
+
+    with pytest.raises(UnknownBookError):
+        race(_save_volume(book_id), "UPDATE BOOKS")
+
+
+def test_update_a_book_given_an_isbn_meanwhile(db_app, user, other_conn, race):
+    """The ISBN someone else just saved is not replaced; nothing is saved."""
+    book_id = _book(db_app, user, NewBook("Dune"))
+    with other_conn.cursor() as cur:
+        cur.execute("UPDATE BOOKS SET ISBN = ? WHERE ID = ?", (DUNE_ISBN, book_id))
+
+    with pytest.raises(IsbnAlreadySetError):
+        race(_save_volume(book_id, isbn=EMMA_ISBN), "UPDATE BOOKS")
+
+    details = _details(db_app, book_id)
+    assert (details.isbn, details.volume) == (DUNE_ISBN, None)
+
+
 @pytest.mark.parametrize("replace_isbn", [False, True], ids=["set", "replace"])
 def test_update_book_passes_on_unexpected_errors_saving_the_isbn(
     db_app: Flask,

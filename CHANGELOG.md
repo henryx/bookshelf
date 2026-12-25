@@ -10,6 +10,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 - **CSV import:** a cell such as `²`, or a number of thousands of digits, in the year, copies or score no longer stops
   the import halfway with an error page: its row is reported and the others are imported.
+- **Editing a book on Firebird:** saving a book at the same moment as someone else no longer fails with an error page:
+  the later save is kept, as on PostgreSQL.
 
 ## 1.11.0 (2026-12-25)
 

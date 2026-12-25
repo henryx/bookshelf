@@ -175,31 +175,37 @@ def update_book(
     The transaction is its own and read committed, as in add_book.
     """
     new_isbn = normalise_isbn(isbn) if isbn else None
-    with read_committed(session):
-        result = execute_change(
-            session,
-            update(BookRow)
-            .where(BookRow.id == book_id)
-            .values(
-                publisher=publisher,
-                publication_year=publication_year,
-                series=series,
-                volume=volume,
-                plot=plot,
-            ),
-        )
-        if result.rowcount == 0:
-            raise UnknownBookError(book_id)
-        replace_authors(session, book_id, authors)
-        execute_change(
-            session, delete(BookCategoryRow).where(BookCategoryRow.book_id == book_id)
-        )
-        insert_categories(session, book_id, categories)
-        if replace_isbn:
-            _replace_isbn(session, book_id, new_isbn)
-        elif new_isbn is not None:
-            _set_isbn(session, book_id, new_isbn)
-        session.commit()
+
+    def save() -> None:
+        with read_committed(session):
+            result = execute_change(
+                session,
+                update(BookRow)
+                .where(BookRow.id == book_id)
+                .values(
+                    publisher=publisher,
+                    publication_year=publication_year,
+                    series=series,
+                    volume=volume,
+                    plot=plot,
+                ),
+            )
+            if result.rowcount == 0:
+                raise UnknownBookError(book_id)
+            replace_authors(session, book_id, authors)
+            execute_change(
+                session,
+                delete(BookCategoryRow).where(BookCategoryRow.book_id == book_id),
+            )
+            insert_categories(session, book_id, categories)
+            if replace_isbn:
+                _replace_isbn(session, book_id, new_isbn)
+            elif new_isbn is not None:
+                _set_isbn(session, book_id, new_isbn)
+            session.commit()
+
+    # Again if someone else saves or deletes the book meanwhile.
+    retry_after_concurrent_change(save)
 
 
 def delete_book(session: Session, book_id: UUID) -> DeletedBook:
