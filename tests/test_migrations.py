@@ -1,6 +1,7 @@
 """Migrations: init_db takes a database to the latest revision."""
 
 from collections.abc import Callable
+from importlib.metadata import version
 from typing import cast
 from uuid import uuid4
 
@@ -471,6 +472,29 @@ def test_init_db_passes_on_other_errors_adding_the_lock(app: Flask, fail_stateme
 
         with pytest.raises(DBAPIError, match="deadlock"):
             _init()
+
+
+def test_init_db_records_the_app_version(app: Flask):
+    with app.app_context():
+        _init()
+        assert _setting(_conn(), "APP_VERSION") == version("bookshelf")
+
+        _run("UPDATE SETTINGS SET \"VALUE\" = '1.9.0' WHERE NAME = 'APP_VERSION'")
+        _init()
+
+        assert _setting(_conn(), "APP_VERSION") == version("bookshelf")
+
+
+def test_a_failed_init_db_keeps_the_previous_app_version(app: Flask, migrations):
+    with app.app_context():
+        _init()
+        _run("UPDATE SETTINGS SET \"VALUE\" = '1.9.0' WHERE NAME = 'APP_VERSION'")
+        migrations(Step(fail_upgrade=True))
+
+        with pytest.raises(RuntimeError, match="upgrade failed"):
+            _init()
+
+        assert _setting(_conn(), "APP_VERSION") == "1.9.0"
 
 
 # Requests

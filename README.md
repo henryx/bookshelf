@@ -484,6 +484,8 @@ it, and a test checks that every mapped table and column is in the schema the mi
 - **One run at a time.** `init-db` locks the `SCHEMA_UPGRADE_LOCK` setting, which nothing else writes, in a
   transaction of its own held until it ends (and always rolled back), so a second run started meanwhile waits
   for it.
+- **App version.** Once all of it has succeeded, `init-db` records its release in the `APP_VERSION` setting (e.g.
+  `1.10.0`), for information: nothing reads it, and the revisions alone decide what an upgrade applies.
 - **Newer database.** `init-db` refuses a database at a revision this release does not know (or a step left
   halfway that it does not know): run from an older release, it would replace the functions with older ones.
 - **Request check.** While the database is behind its code, the app answers every request with 503 and logs

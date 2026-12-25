@@ -225,8 +225,9 @@ class UserBookRow(Base):
 
 class SettingRow(Base):
     """
-    init_db's settings: the upgrade lock and marker, PostgreSQL's search
-    language, and, on databases from before 1.5.0, SCHEMA_VERSION.
+    init_db's settings: the upgrade lock and marker, the app version it last
+    ran from, PostgreSQL's search language, and, on databases from before
+    1.5.0, SCHEMA_VERSION.
     """
 
     __tablename__ = "settings"

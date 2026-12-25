@@ -6,6 +6,10 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 ## Unreleased
 
+### Changes
+
+- `init-db` records the version of Bookshelf it ran from in the `SETTINGS` table (`APP_VERSION`).
+
 ### Fixes
 
 - **Helm chart:** changing the Google login's client ID or secret (`google.auth.clientId`, `google.auth.clientSecret`)

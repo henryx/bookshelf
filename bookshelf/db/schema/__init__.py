@@ -6,7 +6,9 @@ checks the server and records PostgreSQL's search language. README
 "Migrations" has the design.
 """
 
-from sqlalchemy import Connection, Engine, exists, insert, select, update
+from importlib.metadata import version
+
+from sqlalchemy import Connection, Engine, delete, exists, insert, select, update
 from sqlalchemy.exc import DBAPIError
 
 from bookshelf.config import DEFAULT_SEARCH_LANGUAGE, DatabaseBackend
@@ -35,6 +37,9 @@ __all__ = [
 # The setting each run updates, uncommitted, to keep the others waiting.
 UPGRADE_LOCK = "SCHEMA_UPGRADE_LOCK"
 
+# The setting naming the release whose init_db last succeeded.
+APP_VERSION = "APP_VERSION"
+
 
 def init_db(engine: Engine, *, search_language: str = DEFAULT_SEARCH_LANGUAGE) -> None:
     """
@@ -52,6 +57,9 @@ def init_db(engine: Engine, *, search_language: str = DEFAULT_SEARCH_LANGUAGE) -
     On PostgreSQL, also records `search_language`, the text search
     configuration of the searches (UnknownSearchLanguageError when the server
     has none by that name).
+
+    Last, records this release's version (APP_VERSION): a run that fails
+    leaves the previous one.
     """
     with engine.connect() as conn:
         check_server(conn)
@@ -70,8 +78,18 @@ def init_db(engine: Engine, *, search_language: str = DEFAULT_SEARCH_LANGUAGE) -
             if backend_of(conn) is DatabaseBackend.POSTGRESQL:
                 set_search_language(conn, search_language)
             create_functions(conn)
+            _record_app_version(conn)
         finally:
             lock.rollback()
+
+
+def _record_app_version(conn: Connection) -> None:
+    """Replace the version recorded; init_db's lock keeps other runs from it."""
+    conn.execute(delete(SettingRow).where(SettingRow.name == APP_VERSION))
+    conn.execute(
+        insert(SettingRow).values(name=APP_VERSION, value=version("bookshelf"))
+    )
+    conn.commit()
 
 
 def _add_lock(conn: Connection) -> None:
