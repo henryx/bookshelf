@@ -394,8 +394,10 @@ def db_app(app: Flask) -> Iterator[Flask]:
     with app.app_context():
         session = get_session()
         with raw(session).cursor() as cur:
-            # Users first: their collections go with them, so books can go too.
+            # Users first, then their collections (a shared one can outlive
+            # users deleted at once), so books can go too.
             cur.execute("DELETE FROM USERS")
+            cur.execute("DELETE FROM COLLECTIONS")
             cur.execute("DELETE FROM LOGIN_FAILURES")
             cur.execute("DELETE FROM BOOKS")
             cur.execute("DELETE FROM AUTHORS")
