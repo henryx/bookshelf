@@ -282,6 +282,41 @@ def test_import_reports_bad_rows_and_imports_the_rest(db_app, user):
     assert _collection(db_app, user) == [("Persuasion", 1, False)]
 
 
+@pytest.mark.parametrize(
+    ("column", "value", "error"),
+    [
+        ("copies", "²", "copies must be a whole number from 1 to 999."),
+        ("score", "²", "the score must be a whole number from 1 to 5."),
+        (
+            "year",
+            "²",
+            "the year must be a whole number from 1 to 9999, or a date with it.",
+        ),
+        # More digits than Python converts (sys.set_int_max_str_digits).
+        (
+            "year",
+            "1" * 5000,
+            "the year must be a whole number from 1 to 9999, or a date with it.",
+        ),
+    ],
+    ids=["copies", "score", "year", "too many digits"],
+)
+def test_import_reports_digits_that_are_no_number(db_app, user, column, value, error):
+    text = f"title,{column}\nDune,\nEmma,{value}\nPersuasion,\n"
+
+    report = _import(db_app, user, text)
+
+    assert report.errors == [f"Row 3: {error}"]
+    assert _collection(db_app, user) == [("Dune", 1, False), ("Persuasion", 1, False)]
+
+
+def test_import_takes_numbers_with_leading_zeros(db_app, user):
+    report = _import(db_app, user, f"title,copies\nDune,{'0' * 5000}2\n")
+
+    assert report.errors == []
+    assert _collection(db_app, user) == [("Dune", 2, False)]
+
+
 def test_import_reports_values_too_long(db_app, user):
     report = _import(db_app, user, f"title,categories\n{'x' * 256},\nDune,{'t' * 65}\n")
 

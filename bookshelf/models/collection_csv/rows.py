@@ -57,9 +57,15 @@ def _text(row: dict[str, str], column: str) -> str | None:
 
 def _number(text: str | None, low: int, high: int) -> int | None:
     """`text` as a whole number from low to high; None if it is not one."""
-    if text is None or not text.isdigit() or not low <= int(text) <= high:
+    # isdecimal, not isdigit: int() refuses digits such as "²".
+    if text is None or not text.isdecimal():
         return None
-    return int(text)
+    # int() also refuses thousands of digits: check their number first.
+    digits = text.lstrip("0") or "0"
+    if len(digits) > len(str(high)):
+        return None
+    number = int(digits)
+    return number if low <= number <= high else None
 
 
 def _year(text: str | None) -> int | None:
