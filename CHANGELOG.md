@@ -4,6 +4,14 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+### Fixes
+
+- **Helm chart:** changing the Google login's client ID or secret (`google.auth.clientId`, `google.auth.clientSecret`)
+  now restarts the pods, which kept the old values until something else did. A Secret of your own
+  (`google.auth.existingSecret`) still needs a `kubectl rollout restart`.
+
 ## 1.10.0 (2026-12-24)
 
 **From 1.8.0 or older, upgrade to 1.9.0 first** (and from 1.7.0 or older, to 1.8.0 before that): 1.8.0 still uses the
