@@ -150,3 +150,28 @@ Avoid generic AI aesthetics. Make creative, distinctive choices.
 - Be concise.
 - Call out trade-offs when multiple reasonable approaches exist.
 - Push back if a safer or smaller approach would meet the goal.
+
+## Releasing
+
+A version is a git tag `vX.Y.Z` on `main`; its number has no `v` everywhere else (`pyproject.toml`, chart, image tag, about dialog). Only commit a release, tag or push when asked.
+
+1. Set the version everywhere: `uv version X.Y.Z` (`pyproject.toml` and `uv.lock`), `version` and `appVersion` in `deploy/helm/bookshelf-chart/Chart.yaml`, and the two mentions in `README.md` (the `helm install … --version` example and the `APP_VERSION` example). The `versions` job fails if `pyproject.toml`, the chart and the tag differ.
+2. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)`. The next change that needs an entry opens a new `## Unreleased` above it.
+3. Commit as `Release X.Y.Z`, push `main` and wait for its CI run to pass (`gh run watch <id>`).
+4. Tag that commit and push the tag: `git tag vX.Y.Z`, `git push origin vX.Y.Z`. Once every check has passed, its run publishes the image `quay.io/enricobianchi/bookshelf:X.Y.Z` (also `X.Y` and `X`; `latest` follows `main`), then the chart `oci://quay.io/enricobianchi/bookshelf-chart`.
+5. When that run has passed, create the GitHub release, which no workflow does: `gh release create vX.Y.Z --verify-tag --title "Bookshelf X.Y.Z" --notes-file <file>`. Its notes are the version's changelog entry, then "Install" (the image and the `helm install` command) and what upgrading needs (`init-db`, any new schema revision).
+
+The quay.io login is in the repository's Actions secrets `QUAY_USERNAME` and `QUAY_PASSWORD`. Pre-releases are not set up.
+
+## Ticket tracking
+
+Every activity (feature, fix, refactoring, tooling, documentation) has a GitHub issue on `origin` (`henryx/bookshelf`, used with `gh`). The repository is public, so never put secrets or personal data in an issue, and ask before opening one that describes an unfixed vulnerability.
+
+1. **Check** before starting: look for an issue covering the activity (`gh issue list --state all --search "<words>"`). Don't start any work (no code, tests or file changes) until this check is done. If GitHub is unreachable or `gh` is not logged in, stop and tell the user; don't work around it by preparing issues offline or fixing first.
+2. **Open** one if none exists (`gh issue create --label enhancement`, or `bug`, `documentation`, `accessibility`): title, scope and an acceptance checklist, linking the section of `docs/bookshelf.md` or `README.md` it concerns. If it comes from `TODO.md`, put the issue's number on its item there.
+3. **Accept** it when work starts: assign it (`gh issue edit <N> --add-assignee @me`) and comment that the work has started. An open issue with no assignee is the backlog.
+4. **Track** the status in the issue while working:
+   - comment at each milestone: failing tests written, implementation done, commits pushed (with their hashes), and any decision or change of scope;
+   - tick the acceptance checklist items as they are done (`gh issue edit <N> --body-file <file>`);
+   - comment when it is blocked by another activity or waiting on someone (label `question` for the latter), and when work resumes.
+5. **Close** it when every acceptance item is done and the commits are pushed: `gh issue close <N> --comment "<summary>"`, and remove its item from `TODO.md`. Reference it in each commit message as `Refs #N`, not `Fixes #N`, which would close it at the push.
