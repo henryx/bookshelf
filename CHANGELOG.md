@@ -12,6 +12,10 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   now restarts the pods, which kept the old values until something else did. A Secret of your own
   (`google.auth.existingSecret`) still needs a `kubectl rollout restart`.
 
+### Documentation
+
+- **Upgrading:** the README now says to go from 1.8.0 or older one release at a time, and why.
+
 ## 1.10.0 (2026-12-24)
 
 **From 1.8.0 or older, upgrade to 1.9.0 first** (and from 1.7.0 or older, to 1.8.0 before that): 1.8.0 still uses the

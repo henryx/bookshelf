@@ -223,7 +223,7 @@ With PostgreSQL in the cluster instead (chart 1.5.0 or newer), `--set postgresql
 (`APP_SEARCH_LANGUAGE`). With an existing server, set `database.dsn` instead: for Firebird e.g.
 `db.example.com:/var/lib/firebird/data/bookshelf.fdb`, for PostgreSQL `database.backend=postgresql` and e.g.
 `postgres.example.com/bookshelf`. `helm upgrade bookshelf oci://quay.io/enricobianchi/bookshelf-chart --version <new>
---reuse-values` moves to a new release; `helm show values oci://quay.io/enricobianchi/bookshelf-chart` lists
+--reuse-values` moves to a new release (from 1.8.0 or older, see "Upgrading" first); `helm show values oci://quay.io/enricobianchi/bookshelf-chart` lists
 every setting. From a checkout, use `deploy/helm/bookshelf-chart` in place of the `oci://` reference. Rather than passing secrets on the command line, a values file kept out of git or an
 existing Secret (`existingSecret`, with the keys `APP_SECRET_KEY`, `APP_DB_USER`, `APP_DB_PASSWORD`,
 and `FIREBIRD_ROOT_PASSWORD` with `firebird.enabled`) works too.
@@ -292,7 +292,7 @@ from cron:
 0 * * * * docker exec <container> /app/venv/bin/flask --app bookshelf prune-login-failures
 ```
 
-After upgrading, back up the database with `gbak`, then run `init-db` again: it applies the release's
+After upgrading (from 1.8.0 or older, see "Upgrading" first), back up the database with `gbak`, then run `init-db` again: it applies the release's
 migrations (see "Schema changes") and replaces the functions (such as the book search) with the current ones. Until it has run, the app answers
 every request with 503 ("run init-db"); the container keeps running, so `docker exec` works:
 
@@ -396,6 +396,21 @@ and `db` becomes Firebird 3 (add `FIREBIRD_ROOT_PASSWORD` to `.env`):
 
 Back up the database before upgrading: `pg_dump` (`docker compose exec db pg_dump -U bookshelf bookshelf`)
 or Firebird's `gbak`.
+
+## Upgrading
+
+Back up the database before every upgrade, and read the [changelog](CHANGELOG.md) of each release in between.
+
+**From 1.8.0 or older, upgrade one release at a time: 1.8.0, then 1.9.0, then 1.10.0 or newer.** Let each finish
+(its `init-db` run, and no instance of the release before still running) before starting the next. Those releases
+move the collections to new tables, and each works alongside the one before it only. Skipping one while the old
+release is still running, as the Helm chart's upgrades do, goes wrong:
+
+- **From 1.7.0 or older, skipping 1.8.0:** the changes users make to their collections during the upgrade can be lost.
+- **From 1.8.0, skipping 1.9.0:** deleting a catalogue book fails on the old release until it is replaced.
+
+Nothing checks this, and the image's `latest` tag is always the newest code: name a version (`:1.9.0`, or the
+chart's `--version 1.9.0`) until you are on 1.10.0.
 
 ## Schema changes
 
