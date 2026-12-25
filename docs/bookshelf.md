@@ -729,6 +729,28 @@ Known limitations:
    serve: every page of a search reads every book (in the collection, every book of the user). That
    is fine for a personal or family library; tens of thousands of books would need another kind of search.
 
+Performance, left as it is (decided on 2026-12-25). Page 1 of the catalogue without a search, median, on Firebird
+3.0.14 → 5.0.4 and on PostgreSQL 18.7 (synthetic books, warm caches, one user):
+
+| Books | Sort | Firebird 3 → 5 | PostgreSQL 18 |
+| - | - | - | - |
+| 5,000 | Title | 31 → 27 ms | 2 ms |
+| | Date added | 15 → 7 ms | 2 ms |
+| | Author | 80 → 75 ms | 39 ms |
+| 50,000 | Title | 255 → 188 ms | 4 ms |
+| | Date added | 141 → 60 ms | 4 ms |
+| | Author | 840 → 759 ms | 439 ms |
+
+- **By title or date added, Firebird sorts every book for each page**: the order ends with `ID`, which the indexes
+  do not have (PostgreSQL reads them and sorts only the ties). Only worth fixing from about 20,000 books: then
+  start with an index on `(TITLE, ID)`, for Firebird only, which takes page 1 at 50,000 books from 255 to 41 ms on
+  Firebird 3 and from 188 to 19 ms on 5. Pages deep in the list gain less.
+- **By author, both look up the first author of every book**, which no index can avoid: it would need the
+  author's name stored on the book.
+- **PostgreSQL's search stores no `tsvector`** (above): `MATCHING_BOOKS` takes about 40 ms with 5,000 books, so
+  the triggers are only worth it for far larger catalogues.
+- A collection's pages depend on its own size, not the catalogue's: 2 to 7 ms by title with 500 books.
+
 ## Your collection
 
 Status: built at `/`, linked from the account menu; the first page, shown after login and by the
