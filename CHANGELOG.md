@@ -10,6 +10,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 - **Linked collections:** the users sharing your collection are named in a tooltip on the "Linked" label, instead of a
   line under the title. One author's books in your collection have the label too.
+- **Slow requests:** each gunicorn worker now answers 4 requests at once (`APP_THREADS`), so ISBN lookups waiting for a
+  slow Google Books or Open Library no longer hold up everyone else. With more than one thread, `APP_TIMEOUT` no longer
+  ends a long request, only a worker that stopped responding.
 
 ## 1.11.1 (2026-12-26)
 

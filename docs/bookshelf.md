@@ -567,6 +567,8 @@ Decisions:
      is logged and the other is asked; if none has the book and one failed,
      the form says which could not be reached, since it may have the book. The server needs outbound HTTPS
      to `www.googleapis.com` and `openlibrary.org`, and the ISBN is all it sends them.
+   - A lookup can so take 10 seconds. gunicorn's workers have 4 threads each (`APP_THREADS`), so the others go on
+     being answered: with one thread, two lookups held both workers of a pod, and the next page took 9 seconds.
  - "Scan", next to "Look up", reads the barcode on the back cover with the camera: the EAN-13 of a book is its
    ISBN-13 (978 or 979), which fills the ISBN and is looked up as above. A serial's (977, its ISSN) fills the
    field too, with its add-on when ZXing reads one, and is not looked up: a note under the field names the

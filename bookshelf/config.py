@@ -106,8 +106,16 @@ class Config:
         return _positive_int("APP_WORKERS", (os.process_cpu_count() or 1) * 2 + 1)
 
     @property
+    def threads(self) -> int:
+        """Requests each gunicorn worker answers at once."""
+        return _positive_int("APP_THREADS", 4)
+
+    @property
     def timeout(self) -> int:
-        """Seconds before gunicorn kills a silent worker."""
+        """
+        Seconds before gunicorn kills a silent worker: with one thread, also
+        one still answering a request.
+        """
         return _positive_int("APP_TIMEOUT", 30)
 
     @property

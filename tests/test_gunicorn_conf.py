@@ -42,6 +42,23 @@ def test_workers_and_timeout_defaults(monkeypatch: pytest.MonkeyPatch):
     assert conf["timeout"] == 30
 
 
+def test_threads_come_from_environment(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("APP_THREADS", "8")
+    assert runpy.run_path(str(CONF))["threads"] == 8
+
+
+def test_workers_have_threads_by_default(monkeypatch: pytest.MonkeyPatch):
+    """So a slow request (e.g. an ISBN lookup) does not hold a whole worker."""
+    monkeypatch.delenv("APP_THREADS", raising=False)
+    assert runpy.run_path(str(CONF))["threads"] == 4
+
+
+def test_invalid_threads_is_rejected(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("APP_THREADS", "0")
+    with pytest.raises(RuntimeError, match="APP_THREADS"):
+        runpy.run_path(str(CONF))
+
+
 def test_invalid_workers_is_rejected(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("APP_WORKERS", "0")
     with pytest.raises(RuntimeError, match="APP_WORKERS"):
