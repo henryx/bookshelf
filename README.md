@@ -211,7 +211,7 @@ schema additions are created before its pods serve; if it fails, the upgrade fai
 With Firebird in the cluster:
 
 ```sh
-helm install bookshelf oci://quay.io/enricobianchi/bookshelf-chart --version 1.11.1 \
+helm install bookshelf oci://quay.io/enricobianchi/bookshelf-chart --version 1.12.0 \
   -n bookshelf --create-namespace \
   --set firebird.enabled=true \
   --set ingress.enabled=true,ingress.host=books.example.com \
@@ -486,7 +486,7 @@ it, and a test checks that every mapped table and column is in the schema the mi
   transaction of its own held until it ends (and always rolled back), so a second run started meanwhile waits
   for it.
 - **App version.** Once all of it has succeeded, `init-db` records its release in the `APP_VERSION` setting (e.g.
-  `1.11.1`), for information: nothing reads it, and the revisions alone decide what an upgrade applies.
+  `1.12.0`), for information: nothing reads it, and the revisions alone decide what an upgrade applies.
 - **Newer database.** `init-db` refuses a database at a revision this release does not know (or a step left
   halfway that it does not know): run from an older release, it would replace the functions with older ones.
 - **Request check.** While the database is behind its code, the app answers every request with 503 and logs
