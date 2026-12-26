@@ -4,6 +4,7 @@ from threading import Barrier
 from typing import cast
 from uuid import UUID
 
+import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 from raw_db import raw
@@ -257,6 +258,20 @@ def test_ipv4_clients_of_an_ipv6_socket_are_counted_apart(
 
     assert other.status_code == 302
     assert same.status_code == 429
+
+
+@pytest.mark.parametrize("address", ["", "unix:"])
+def test_clients_without_an_ip_address_are_limited_too(
+    db_client: FlaskClient, user: User, password: str, address: str
+):
+    """E.g. behind a Unix socket: they are counted together, as one client."""
+    _fail_logins(db_client, user.email, 5, **_from(address))
+
+    same = _login(db_client, user.email, password, **_from(address))
+    other = _login(db_client, user.email, password)
+
+    assert same.status_code == 429
+    assert other.status_code == 302
 
 
 def _add_old_failures(app: Flask, email: str, times: int, minutes_ago: int) -> None:
