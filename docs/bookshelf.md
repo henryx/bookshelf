@@ -118,6 +118,9 @@ Decisions:
    counted, and a successful login clears that email's failures from that IP. Failures are stored in the
    `LOGIN_FAILURES` table with the client IP (see `APP_TRUSTED_PROXIES` behind a reverse proxy, or every client
    shares the proxy's IP). The CLI is not limited.
+ - An IPv6 address is counted, and stored, as its /64 network (`2001:db8:1:2::/64`): one client has all of a /64, and
+   could use a new address for each guess. So clients of the same network share the limits, as those behind one IPv4
+   address do. An IPv4 client seen as IPv6 (`::ffff:192.0.2.1`) is counted as its IPv4 address.
  - `LOGIN_FAILURES` has no primary key. Its `ID` references the user the failed email belongs to
    (`FK_LOGIN_FAILURES_USER`, `ON DELETE CASCADE`, so deleting a user deletes their failures) and is NULL for an
    unknown email, which is still recorded so that a block does not reveal which accounts exist. Without a

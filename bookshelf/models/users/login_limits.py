@@ -2,6 +2,7 @@
 
 import logging
 from datetime import datetime
+from ipaddress import IPv6Address, ip_address
 
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.exc import DBAPIError
@@ -16,7 +17,29 @@ from bookshelf.models.users.model import normalise_email
 # Concurrent refused attempts that may each have to retry removing their row.
 _REMOVE_ATTEMPT_TRIES = 10
 
+# The bits of an IPv6 address that name its network: the rest, a /64, is one
+# client's, who can use any address in it.
+_IPV6_NETWORK = ~((1 << 64) - 1)
+
 logger = logging.getLogger(__name__)
+
+
+def _counted_as(ip: str) -> str:
+    """
+    What failures from `ip` are counted under: an IPv4 address itself, an
+    IPv6 one its /64 network ("2001:db8:1:2::/64"). An IPv4 client of an IPv6
+    socket (::ffff:192.0.2.1) is its IPv4 address: those all share one /64.
+    """
+    try:
+        address = ip_address(ip)
+    except ValueError:
+        # No address, e.g. "" behind a Unix socket.
+        return ip
+    if not isinstance(address, IPv6Address):
+        return ip
+    if address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    return f"{IPv6Address(int(address) & _IPV6_NETWORK)}/64"
 
 
 def start_login_attempt(
@@ -33,7 +56,8 @@ def start_login_attempt(
     return whether it may go ahead. It may not if, counting itself, the email
     has more than max_failures failures from this IP in the last
     window_minutes, or the IP more than max_ip_failures across all emails;
-    a refused attempt is removed again, so it does not extend the block.
+    a refused attempt is removed again, so it does not extend the block. An
+    IPv6 address stands for its /64 network (_counted_as).
 
     Recording first, in its own transaction, means attempts sent at once each
     count the others, so no more than the limit reach the password check.
@@ -48,6 +72,7 @@ def start_login_attempt(
     The failure's ID is the email's user, or NULL for an unknown email.
     """
     email = normalise_email(email)
+    ip = _counted_as(ip)
     execute_change(
         session,
         delete(LoginFailureRow).where(
@@ -178,12 +203,15 @@ def prune_login_failures(session: Session, *, window_minutes: int) -> int:
 
 
 def clear_login_failures(session: Session, email: str, ip: str) -> None:
-    """Forget the email's failures from this IP, after it logged in from there."""
+    """
+    Forget the email's failures from this IP (or IPv6 network, as
+    start_login_attempt), after it logged in from there.
+    """
     execute_change(
         session,
         delete(LoginFailureRow).where(
             LoginFailureRow.email == normalise_email(email),
-            LoginFailureRow.ip_address == ip,
+            LoginFailureRow.ip_address == _counted_as(ip),
         ),
     )
     session.commit()

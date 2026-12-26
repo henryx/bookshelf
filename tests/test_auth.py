@@ -199,6 +199,66 @@ def test_ip_block_does_not_affect_other_ips(
     assert rv.status_code == 302
 
 
+def _from(address: str) -> dict[str, dict[str, str]]:
+    """Request arguments for a client at `address`."""
+    return {"environ_overrides": {"REMOTE_ADDR": address}}
+
+
+def test_an_ipv6_network_shares_the_email_limit(
+    db_client: FlaskClient, user: User, password: str
+):
+    """A client has a whole /64: a new address for each guess is no way round."""
+    for n in range(5):
+        _login(db_client, user.email, "wrong", **_from(f"2001:db8:1:2::{n:x}"))
+
+    same = _login(
+        db_client, user.email, password, **_from("2001:db8:1:2:aaaa:bbbb:cccc:dddd")
+    )
+    neighbour = _login(db_client, user.email, password, **_from("2001:db8:1:3::1"))
+
+    assert same.status_code == 429
+    assert neighbour.status_code == 302
+
+
+def test_an_ipv6_network_shares_the_ip_limit(
+    db_client: FlaskClient, db_app: Flask, user: User, password: str
+):
+    db_app.config["LOGIN_MAX_IP_FAILURES"] = 3
+    for n in range(3):
+        address = _from(f"2001:db8:1:2::{n:x}")
+        _login(db_client, f"guess{n}@example.com", "wrong", **address)
+
+    rv = _login(db_client, user.email, password, **_from("2001:db8:1:2::ffff"))
+
+    assert rv.status_code == 429
+
+
+def test_a_login_clears_the_failures_of_its_ipv6_network(
+    db_client: FlaskClient, user: User, password: str
+):
+    for n in range(4):
+        _login(db_client, user.email, "wrong", **_from(f"2001:db8:1:2::{n:x}"))
+
+    _login(db_client, user.email, password, **_from("2001:db8:1:2::ffff"))
+
+    with db_client.application.app_context():
+        assert _failures(user.email) == 0
+
+
+def test_ipv4_clients_of_an_ipv6_socket_are_counted_apart(
+    db_client: FlaskClient, user: User, password: str
+):
+    """They come as ::ffff:<IPv4>, all in one /64: that is each its own client."""
+    _fail_logins(db_client, user.email, 5, **_from("::ffff:192.0.2.7"))
+
+    other = _login(db_client, user.email, password, **_from("::ffff:192.0.2.8"))
+    db_client.post("/logout")
+    same = _login(db_client, user.email, password, **_from("192.0.2.7"))
+
+    assert other.status_code == 302
+    assert same.status_code == 429
+
+
 def _add_old_failures(app: Flask, email: str, times: int, minutes_ago: int) -> None:
     with app.app_context():
         session = get_session()

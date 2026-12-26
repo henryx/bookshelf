@@ -195,6 +195,20 @@ def test_password_change_guesses_are_limited(
     assert _saved(db_app, user.email).password_hash == user.password_hash
 
 
+def test_password_change_guesses_are_limited_per_ipv6_network(
+    client: FlaskClient, db_app: Flask, user: User, password: str
+):
+    db_app.config["LOGIN_MAX_FAILURES"] = 2
+    for n in range(2):
+        client.environ_base["REMOTE_ADDR"] = f"2001:db8:1:2::{n}"
+        assert _change_password(client, "wrong password!").status_code == 200
+
+    client.environ_base["REMOTE_ADDR"] = "2001:db8:1:2::ffff"
+    rv = _change_password(client, password)
+
+    assert rv.status_code == 429
+
+
 def test_password_change_clears_earlier_wrong_guesses(
     client: FlaskClient, db_app: Flask, user: User, password: str
 ):

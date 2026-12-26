@@ -14,6 +14,11 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   slow Google Books or Open Library no longer hold up everyone else. With more than one thread, `APP_TIMEOUT` no longer
   ends a long request, only a worker that stopped responding.
 
+### Security
+
+- **Login limits:** failed logins and wrong current passwords from IPv6 are counted per /64 network instead of per
+  address, as one client can use any address in it and sidestep the limits.
+
 ## 1.11.1 (2026-12-26)
 
 ### Fixes
