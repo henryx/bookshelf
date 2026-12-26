@@ -74,6 +74,8 @@ def create_app(overrides: Mapping[str, object] | None = None) -> Flask:
         GOOGLE_BOOKS_API_KEY=cfg.google_books_api_key,
         # Largest request body (413 above it): room for a collection CSV import.
         MAX_CONTENT_LENGTH=1024 * 1024,
+        # A CSV import stops after these, well before gunicorn kills its worker.
+        IMPORT_SECONDS=cfg.timeout / 2,
     )
     if overrides:
         app.config.update(overrides)

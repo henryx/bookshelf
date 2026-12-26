@@ -358,6 +358,12 @@ Decisions:
    columns: colour, shelf.") so that a misspelt one is noticed. A repeated column, an empty file, a file that is
    not UTF-8 or not CSV, or one with more than 1000 books refuses the whole file. Blank rows are skipped.
    The 1000 are per file: a longer list goes in as several imports, with no cap on their total.
+ - An import stops after half of gunicorn's timeout (`APP_TIMEOUT`, so 15 of 30 seconds), before its worker is
+   killed: what it added stays, and the summary says how many rows are left and to import the same file again, which
+   skips the books already added. Each import adds one book at least, so repeating it always ends. On Firebird a new
+   book took 60 to 75 ms (a skipped one about 10) on a busy machine, and 1000 new books six imports. A lower limit on
+   the books would not hold on a slower server, and a commit every 50 rows, about twice as fast, was still too slow
+   for 1000.
  - Each row matches a catalogue book: by ISBN when it has one (ISBN-10 converted); without one, by title and
    authors, ignoring case and the authors' order (the oldest such book). Authors are compared by full name
    ("Name Surname"), so an exported "Ursula K. Le Guin" still matches the book whose author has the surname

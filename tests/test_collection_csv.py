@@ -2,6 +2,7 @@
 
 import csv
 import io
+from itertools import count
 from typing import cast
 
 import pytest
@@ -9,6 +10,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from raw_db import raw
 
+from bookshelf import create_app
 from bookshelf.db import get_session
 from bookshelf.models.books import (
     Author,
@@ -66,6 +68,14 @@ def _catalogue_size(app: Flask) -> int:
 def _import(app: Flask, user: User, text: str):
     with app.app_context():
         return import_collection(get_session(), user.id, text)
+
+
+@pytest.fixture
+def ticking(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A clock for the import on which a second passes at every look."""
+    monkeypatch.setattr(
+        "bookshelf.models.collection_csv.importing.monotonic", count().__next__
+    )
 
 
 # Export
@@ -470,6 +480,36 @@ def test_import_refuses_too_many_rows(db_app, user, monkeypatch):
     assert _collection(db_app, user) == []
 
 
+def test_import_stops_in_time_and_goes_on_when_repeated(db_app, user, ticking):
+    text = "title\nA\nB\nC\nD\nE\n"
+
+    with db_app.app_context():
+        session = get_session()
+        first = import_collection(session, user.id, text, seconds=3)
+        second = import_collection(session, user.id, text, seconds=6)
+
+    assert (first.added, first.skipped, first.remaining) == (3, 0, 2)
+    assert (second.added, second.skipped, second.remaining) == (2, 3, 0)
+    assert [title for title, *_ in _collection(db_app, user)] == list("ABCDE")
+
+
+def test_import_adds_a_book_at_least(db_app, user, ticking):
+    """However slow the server, importing again goes further."""
+    text = "title\nA\nB\nC\n"
+
+    with db_app.app_context():
+        session = get_session()
+        reports = [
+            import_collection(session, user.id, text, seconds=0) for _ in range(3)
+        ]
+
+    assert [(r.added, r.skipped, r.remaining) for r in reports] == [
+        (1, 0, 2),
+        (1, 1, 1),
+        (1, 2, 0),
+    ]
+
+
 def test_import_limit_is_per_file(db_app, user, monkeypatch):
     """A user may import several files, each at the limit."""
     monkeypatch.setattr("bookshelf.models.collection_csv.importing.MAX_ROWS", 2)
@@ -535,6 +575,24 @@ def test_import_route_without_javascript_shows_the_account_page(client, db_app, 
     assert "<html" in html
     assert 'id="account-form"' in html
     assert "1 book added to your collection (1 new to the catalogue)." in html
+
+
+def test_import_route_says_what_is_left(client, db_app, user, ticking):
+    db_app.config["IMPORT_SECONDS"] = 2
+
+    rv = _upload(client, "title\nA\nB\nC\nD\nE\n", headers=HTMX)
+
+    assert (
+        "2 books added to your collection (2 new to the catalogue). "
+        "3 rows are left, as the import was taking too long: "
+        "import the same file again to go on." in rv.get_data(as_text=True)
+    )
+
+
+def test_import_stops_well_within_the_worker_timeout(monkeypatch):
+    monkeypatch.setenv("APP_TIMEOUT", "50")
+
+    assert create_app().config["IMPORT_SECONDS"] == 25
 
 
 def test_import_route_names_the_ignored_columns(client):

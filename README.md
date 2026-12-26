@@ -104,7 +104,7 @@ All settings come from environment variables:
 | `APP_DB_POOL_SIZE` | no | `5` | Idle database connections kept for reuse, per process |
 | `APP_TRUSTED_PROXIES` | no | `0` | Reverse proxies in front of the app; set it (usually `1`) behind a proxy so client IP and HTTPS come from `X-Forwarded-*`. Required behind a proxy: login limits are per IP. Leave `0` when exposed directly, or clients can fake their IP |
 | `APP_WORKERS` | no | 2 × CPUs + 1 | gunicorn worker processes; set it in containers with a CPU limit |
-| `APP_TIMEOUT` | no | `30` | Seconds before gunicorn restarts a worker stuck on a request |
+| `APP_TIMEOUT` | no | `30` | Seconds before gunicorn restarts a worker stuck on a request; a CSV import stops after half of them, to be continued by importing the file again |
 | `APP_GOOGLE_CLIENT_ID` / `APP_GOOGLE_CLIENT_SECRET` | no | — | Google OAuth client for logging in with Google (see "Logging in with Google"); both or neither, or the app does not start |
 | `APP_GOOGLE_BOOKS_API_KEY` | no | — | Google Books API key for the add form's Look up (a key of a Google Cloud project with the Books API enabled). Without one Google Books allows fewer lookups a day, shared by everyone without a key, and Open Library is asked when it refuses |
 

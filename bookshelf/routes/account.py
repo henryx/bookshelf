@@ -157,6 +157,12 @@ def _import_notice(report: ImportReport) -> str:
         notice += (
             f". Ignored {_plural(len(report.ignored_columns), 'column')}: {columns}"
         )
+    if report.remaining:
+        left = "row is" if report.remaining == 1 else "rows are"
+        notice += (
+            f". {report.remaining} {left} left, as the import was taking too long: "
+            "import the same file again to go on"
+        )
     return f"{notice}."
 
 
@@ -193,7 +199,12 @@ def import_csv() -> str:
         )
     try:
         text = form.file.data.read().decode("utf-8-sig")
-        report = import_collection(get_session(), current_user.id, text)
+        report = import_collection(
+            get_session(),
+            current_user.id,
+            text,
+            seconds=current_app.config["IMPORT_SECONDS"],
+        )
     except UnicodeDecodeError:
         current_app.logger.info("Import by %s refused: not UTF-8", current_user.email)
         return _render_import(error="The file is not UTF-8 text.")
@@ -201,12 +212,14 @@ def import_csv() -> str:
         current_app.logger.info("Import by %s refused: %s", current_user.email, e)
         return _render_import(error=str(e))
     current_app.logger.info(
-        "Import by %s: %d added (%d new to the catalogue), %d skipped, %d errors",
+        "Import by %s: %d added (%d new to the catalogue), %d skipped, %d errors, "
+        "%d rows left",
         current_user.email,
         report.added,
         report.created,
         report.skipped,
         len(report.errors),
+        report.remaining,
     )
     error = None
     if report.errors:

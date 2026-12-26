@@ -19,6 +19,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 - **NUL characters:** on PostgreSQL, one in a search or a form gave an error page, and one in a CSV stopped the import
   halfway. A request holding one is now refused with a message, and a CSV row holding one is reported and the others are
   imported.
+- **CSV import:** a long file no longer runs into the worker timeout on Firebird, which ended it with an error. The
+  import stops in time, keeps what it added and says how many rows are left: importing the same file again goes on from
+  there.
 
 ## 1.11.0 (2026-12-25)
 

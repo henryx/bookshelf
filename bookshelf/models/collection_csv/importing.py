@@ -3,6 +3,7 @@
 import csv
 import io
 from dataclasses import dataclass, field
+from time import monotonic
 from uuid import UUID
 
 from sqlalchemy import select
@@ -25,8 +26,8 @@ from bookshelf.models.collection_csv.rows import Row, RowError, parse_row
 
 __all__ = ["MAX_ROWS", "CsvFileError", "ImportReport", "import_collection"]
 
-# Books one import may hold: each is a few queries and a commit, and the
-# request has to end before the worker timeout.
+# Books one file may hold. Each new one is a few queries and a commit, so a
+# long file can take more than one import (see import_collection's `seconds`).
 MAX_ROWS = 1000
 
 
@@ -41,7 +42,8 @@ class ImportReport:
     of them new to the catalogue; skipped: books already in the collection;
     errors: one message per row not imported, with its row number as in a
     spreadsheet (the header is row 1); ignored_columns: the file's columns
-    that are not in COLUMNS, as named in the file.
+    that are not in COLUMNS, as named in the file; remaining: rows not
+    reached in the time given.
     """
 
     added: int = 0
@@ -49,6 +51,7 @@ class ImportReport:
     skipped: int = 0
     errors: list[str] = field(default_factory=list)
     ignored_columns: list[str] = field(default_factory=list)
+    remaining: int = 0
 
 
 type _Rows = list[tuple[int, dict[str, str]]]
@@ -142,17 +145,28 @@ def _import_row(
     report.skipped += 1
 
 
-def import_collection(session: Session, user_id: UUID, text: str) -> ImportReport:
+def import_collection(
+    session: Session, user_id: UUID, text: str, *, seconds: float | None = None
+) -> ImportReport:
     """
     Add the books of a CSV text (see COLUMNS) to the user's collection, each
     row on its own: a bad row is reported and the rest still imported. A
     book already in the collection is skipped, unchanged. CsvFileError, with
     nothing imported, for a file without a usable header or with more than
     MAX_ROWS books. Columns not in COLUMNS are ignored (and reported).
+
+    After `seconds` (None: no limit), once a book was added, no more rows are
+    begun, and the report says how many remain. Importing the same text again goes on from there:
+    the books already added are skipped, far faster than adding them.
     """
+    deadline = None if seconds is None else monotonic() + seconds
     rows, ignored = _read_rows(text)
     report = ImportReport(ignored_columns=ignored)
-    for number, values in rows:
+    for done, (number, values) in enumerate(rows):
+        # Never before adding a book, so that importing again always goes further.
+        if report.added and deadline is not None and monotonic() >= deadline:
+            report.remaining = len(rows) - done
+            break
         try:
             _import_row(session, user_id, parse_row(values), report)
         except (RowError, BookExistsError, UnknownBookError) as e:
