@@ -1,0 +1,36 @@
+name: Audit
+
+# The dependency audit alone, every week: tests.yml runs it only on pushes, tags
+# and pull requests, so a vulnerability published in a quiet period would go
+# unseen. It publishes nothing. GitHub emails the owner when it fails, and
+# turns the schedule off after 60 days without a commit.
+on:
+  schedule:
+    # Mondays, 05:23 UTC (not on the hour, when GitHub delays scheduled runs).
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Run tox -e audit
+        run: uv run tox -e audit
