@@ -950,6 +950,47 @@ a.author-name:focus-visible {
   vertical-align: middle;
 }
 
+/* On the collection page the label is described by a tooltip under the title,
+   as wide as the title at most, so it never widens a phone's page. */
+h2:has(> .tooltip) {
+  position: relative;
+}
+
+.linked-label[aria-describedby] {
+  cursor: help;
+}
+
+.tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--ink);
+  color: var(--paper-raised);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0.75rem 1.5rem -0.5rem var(--shade);
+  visibility: hidden;
+  /* Hidden a little late, so the pointer can move onto it. */
+  transition: visibility 0s 0.2s;
+}
+
+.linked-label:hover + .tooltip,
+.linked-label:focus + .tooltip,
+.tooltip:hover {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
 /* The add-book form's offer of the book whose ISBN was typed. */
 .existing-book p {
   margin: 0;

@@ -8,7 +8,9 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from bookshelf.db import get_session
+from bookshelf.models.authors import list_authors
 from bookshelf.models.books import (
+    Author,
     NewBook,
     add_book,
     link_collection,
@@ -91,6 +93,18 @@ def _label_near(html: str, text: str, tag: str) -> bool:
     ]
     assert len(found) == 1
     return '<span class="linked-label">Linked</span>' in found[0]
+
+
+def _tooltip(html: str, title: str) -> str:
+    """The text of the tooltip on the "Linked" label beside the page's title."""
+    (heading,) = [e for e in re.findall(r"<h2>.*?</h2>", html, re.DOTALL) if title in e]
+    label = re.search(r'<span class="linked-label"[^>]*>Linked</span>', heading)
+    assert label is not None
+    assert 'tabindex="0"' in label[0]
+    assert 'aria-describedby="linked-with"' in label[0]
+    tooltip = re.search(r'<span id="linked-with"[^>]*>(.*?)</span>', heading, re.DOTALL)
+    assert tooltip is not None
+    return " ".join(tooltip[1].split())
 
 
 # Model
@@ -272,8 +286,39 @@ def test_the_collection_names_who_shares_it(db_client, ann, bob, linked, passwor
 
     html = db_client.get("/").get_data(as_text=True)
 
-    assert "Shared with Bob Smith:" in html
-    assert _label_near(html, "Your collection", "h2")
+    assert _tooltip(html, "Your collection") == "Shared with Bob Smith"
+    assert "you see the same books" not in html
+
+
+def test_the_collection_names_everyone_who_shares_it(
+    db_app, db_client, ann, bob, linked, password
+):
+    """By email, those without a name."""
+    with db_app.app_context():
+        session = get_session()
+        carl = create_user(session, "carl@example.com", password)
+        link_collection(session, carl.id, ann.id)
+    db_client.post("/login", data={"email": ann.email, "password": password})
+
+    html = db_client.get("/").get_data(as_text=True)
+
+    names = _tooltip(html, "Your collection").removeprefix("Shared with ")
+    assert sorted(names.split(", ")) == ["Bob Smith", "carl@example.com"]
+
+
+def test_an_authors_books_in_a_shared_collection_have_the_label(
+    db_app, db_client, ann, bob, linked, password
+):
+    with db_app.app_context():
+        session = get_session()
+        book = NewBook("Persuasion", authors=(Author("Jane", "Austen"),))
+        add_book(session, ann.id, book)
+        (jane,) = list_authors(session, "austen").authors
+    db_client.post("/login", data={"email": ann.email, "password": password})
+
+    html = db_client.get(f"/?author={jane.id}").get_data(as_text=True)
+
+    assert _tooltip(html, "Your books by Jane Austen") == "Shared with Bob Smith"
 
 
 def test_a_personal_collection_names_nobody(db_client, ann, bob, password):
@@ -282,4 +327,4 @@ def test_a_personal_collection_names_nobody(db_client, ann, bob, password):
     html = db_client.get("/").get_data(as_text=True)
 
     assert "Shared with" not in html
-    assert not _label_near(html, "Your collection", "h2")
+    assert "linked-label" not in html

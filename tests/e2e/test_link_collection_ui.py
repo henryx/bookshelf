@@ -5,7 +5,7 @@ from flask import Flask
 from playwright.sync_api import Locator, Page, expect
 
 from bookshelf.db import get_session
-from bookshelf.models.books import NewBook, add_book
+from bookshelf.models.books import NewBook, add_book, link_collection
 from bookshelf.models.users import User, create_user
 
 
@@ -71,3 +71,33 @@ def test_link_without_a_choice_stays_in_the_dialog(
     expect(field).to_have_attribute("aria-invalid", "true")
     expect(field).to_have_accessible_description("Choose a user.")
     expect(field).to_be_focused()
+
+
+def test_the_linked_label_names_the_others_in_a_tooltip(
+    db_app: Flask, reader_page: Page, live_server: str, user: User, bob: User
+):
+    with db_app.app_context():
+        link_collection(get_session(), user.id, bob.id)
+    # A phone's width: the tooltip must not widen the page.
+    reader_page.set_viewport_size({"width": 320, "height": 640})
+    reader_page.goto(f"{live_server}/")
+    label = reader_page.get_by_text("Linked", exact=True)
+    tooltip = reader_page.get_by_role("tooltip")
+    expect(label).to_have_accessible_description(f"Shared with {bob.email}")
+    expect(tooltip).to_be_hidden()
+
+    label.hover()
+    expect(tooltip).to_be_visible()
+    expect(tooltip).to_have_text(f"Shared with {bob.email}")
+    assert reader_page.evaluate(
+        "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
+    )
+    # It stays while the pointer is on it.
+    tooltip.hover()
+    expect(tooltip).to_be_visible()
+
+    reader_page.mouse.move(0, 0)
+    expect(tooltip).to_be_hidden()
+
+    label.focus()
+    expect(tooltip).to_be_visible()

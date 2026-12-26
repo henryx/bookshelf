@@ -4,6 +4,13 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+### Changes
+
+- **Linked collections:** the users sharing your collection are named in a tooltip on the "Linked" label, instead of a
+  line under the title. One author's books in your collection have the label too.
+
 ## 1.11.1 (2026-12-26)
 
 ### Fixes

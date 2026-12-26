@@ -771,8 +771,8 @@ The books the user owns, from the shared catalogue: the same list as the main pa
 showing only their books. Each row shows the user's score of the book (five stars), the number of copies
 ("Copies · 2", read-only: they are changed in the book's dialog, see "Editing a book"), a "Read" checkbox and a
 "Remove" button.
-When other users share the collection, a "Linked" label stands beside its title, and the page names them under it
-(name and surname, or email).
+When other users share the collection, a "Linked" label stands beside its title, also on one author's books. Its
+tooltip, shown on hover and keyboard focus and read by screen readers, names them (name and surname, or email).
 It can be limited to one author's books (`/?author=<id>`, see "One author's books").
 
 Decisions:

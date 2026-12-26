@@ -9,17 +9,15 @@
   {% endcall %}
 {% endblock %}
 {% block content %}
+  {# The names are a tooltip of the label, shown on hover and focus (.linked-label in style.css). #}
+  <h2>{% if author %}Your books by {{ author.author }}{% else %}Your collection{% endif %}
+    {%- if sharers %} <span class="linked-label" tabindex="0" aria-describedby="linked-with">Linked</span>
+    <span id="linked-with" class="tooltip" role="tooltip">Shared with {% for sharer in sharers %}{{ sharer.full_name or sharer.email }}{{ ", " if not loop.last }}{% endfor %}</span>
+    {%- endif %}</h2>
   {% if author %}
     {# One author's books in the collection (/collection?author=<id>). #}
-    <h2>Your books by {{ author.author }}</h2>
     <p><a href="{{ url_for('collection.index') }}">All your books</a> ·
       <a href="{{ url_for('main.index', author=author.id) }}">All books by {{ author.author }}</a></p>
-  {% else %}
-    <h2>Your collection{% if sharers %} <span class="linked-label">Linked</span>{% endif %}</h2>
-  {% endif %}
-  {% if sharers %}
-    <p class="hint">Shared with {% for sharer in sharers %}{{ sharer.full_name or sharer.email }}{{ ", " if not loop.last }}{% endfor %}:
-      you see the same books and copies, but the read marks and scores are your own.</p>
   {% endif %}
   <div id="book-list">
     {% include "_book_list.html" %}
