@@ -76,6 +76,8 @@ later logins match that ID, so a different Google account that later gets the sa
 Workspace account) cannot take the user over. Switching a user's way of logging in (admins only, from the admin area
 or the CLI) clears that ID, and ends the user's sessions: the session ID is built from the password hash, or for a
 Google user from their Google ID. Added by upgrade step 1 (1.2.0), now revision `0002`; users from before log in locally, as they did.
+When Google refuses the login, cannot be reached, takes more than 5 seconds to answer a request or sends an invalid
+answer, the login page says that it failed, and the cause is logged.
 
 A user also has an optional name and surname (columns `NAME` and `SURNAME`), shown in the top bar and the admin
 area. Either may be missing; empty fields are stored as NULL, and the database keeps given ones trimmed and non-blank

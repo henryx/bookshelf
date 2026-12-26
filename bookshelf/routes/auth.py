@@ -17,6 +17,8 @@ from flask_login import (
     current_user,
     login_required,
 )
+from joserfc.errors import JoseError
+from requests import RequestException
 from werkzeug.wrappers import Response as BaseResponse
 
 from bookshelf.db import get_session
@@ -49,6 +51,9 @@ GOOGLE_LOGIN_REFUSED = (
 GOOGLE_LOGIN_FAILED = "Logging in with Google failed. Please try again."
 
 _GOOGLE_KEY = "bookshelf.google"
+# Seconds each request to Google gets (its token, then its keys): together
+# well under the worker's timeout. Authlib sets none by default.
+_GOOGLE_TIMEOUT = 5
 
 
 def init_google(app: Flask) -> None:
@@ -68,7 +73,10 @@ def init_google(app: Flask) -> None:
         access_token_url="https://oauth2.googleapis.com/token",
         jwks_uri="https://www.googleapis.com/oauth2/v3/certs",
         issuer="https://accounts.google.com",
-        client_kwargs={"scope": "openid email"},
+        client_kwargs={
+            "scope": "openid email",
+            "default_timeout": _GOOGLE_TIMEOUT,
+        },
     )
 
 
@@ -168,11 +176,13 @@ def google_callback() -> BaseResponse:
     Google's answer: Authlib checks it belongs to the login this browser
     started (state, nonce) and the ID token's signature, then the Google
     account logs in as its Google user, if there is one and it is active.
+    When Google refuses, cannot be reached, or answers with an invalid ID
+    token or no JSON object (a ValueError), the login page says so.
     """
     client = google_client()
     try:
         token = client.authorize_access_token()
-    except OAuthError as e:
+    except (OAuthError, RequestException, JoseError, ValueError) as e:
         current_app.logger.warning(
             "Google login failed from %s: %s", request.remote_addr, e
         )

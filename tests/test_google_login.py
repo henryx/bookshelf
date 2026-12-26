@@ -4,9 +4,12 @@ from collections.abc import Callable, Iterator
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import requests
 from authlib.integrations.base_client.errors import OAuthError
 from flask import Flask
 from flask.testing import FlaskClient
+from joserfc.errors import BadSignatureError
+from requests.adapters import HTTPAdapter
 
 from bookshelf import create_app
 from bookshelf.db import close_pool, get_session
@@ -49,13 +52,15 @@ type Answer = Callable[..., None]
 def google_answers(google_app: Flask, monkeypatch: pytest.MonkeyPatch) -> Answer:
     """
     Make Google's answer to the callback the given ID token claims (or an
-    OAuthError): stands in for the code-for-token exchange with Google.
+    error): stands in for the code-for-token exchange with Google.
     """
 
-    def answer(claims: dict[str, object] | None = None, error: str = "") -> None:
+    def answer(
+        claims: dict[str, object] | None = None, error: Exception | None = None
+    ) -> None:
         def exchange() -> dict[str, object]:
             if error:
-                raise OAuthError(error=error)
+                raise error
             return {"access_token": "token", "userinfo": claims}
 
         with google_app.app_context():
@@ -183,7 +188,7 @@ def test_a_failed_google_answer_says_so(
     google_app: Flask, google_user: User, google_answers: Answer, caplog
 ):
     """E.g. the user cancelled at Google, or the state does not match."""
-    google_answers(error="access_denied")
+    google_answers(error=OAuthError(error="access_denied"))
     client = google_app.test_client()
 
     rv = client.get("/login/google/callback", follow_redirects=True)
@@ -191,6 +196,64 @@ def test_a_failed_google_answer_says_so(
     assert GOOGLE_LOGIN_FAILED in rv.get_data(as_text=True)
     assert not _logged_in(client)
     assert "access_denied" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("error", "logged"),
+    [
+        (requests.ConnectionError("no route to Google"), "no route to Google"),
+        (requests.Timeout("Google is too slow"), "Google is too slow"),
+        (BadSignatureError(), "bad_signature"),
+        # Authlib's, for an answer that is not a JSON object.
+        (ValueError("not a JSON object"), "not a JSON object"),
+    ],
+    ids=["unreachable", "timeout", "invalid-id-token", "not-json"],
+)
+def test_a_broken_exchange_with_google_says_so(
+    google_app: Flask,
+    google_user: User,
+    google_answers: Answer,
+    error: Exception,
+    logged: str,
+    caplog,
+):
+    google_answers(error=error)
+    client = google_app.test_client()
+
+    rv = client.get("/login/google/callback")
+
+    assert rv.status_code == 302
+    assert rv.headers["Location"] == "/login"
+    assert GOOGLE_LOGIN_FAILED in client.get("/login").get_data(as_text=True)
+    assert not _logged_in(client)
+    assert "Google login failed" in caplog.text
+    assert logged in caplog.text
+
+
+def test_a_stalled_google_does_not_hold_the_login(
+    google_app: Flask, monkeypatch: pytest.MonkeyPatch
+):
+    """The exchange has a timeout, well under the worker's (30 seconds)."""
+    timeouts: list[float | None] = []
+
+    def send(
+        adapter: HTTPAdapter,
+        sent: requests.PreparedRequest,
+        timeout: float | None = None,
+        **kwargs: object,
+    ) -> requests.Response:
+        timeouts.append(timeout)
+        raise requests.Timeout("Google is too slow")
+
+    monkeypatch.setattr(HTTPAdapter, "send", send)
+    client = google_app.test_client()
+    start = client.get("/login/google")
+    state = parse_qs(urlsplit(start.headers["Location"]).query)["state"][0]
+
+    rv = client.get(f"/login/google/callback?code=c&state={state}")
+
+    assert rv.headers.get("Location") == "/login"
+    assert timeouts == [5]
 
 
 def test_google_users_cannot_log_in_with_a_password(

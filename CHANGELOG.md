@@ -14,6 +14,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   the later save is kept, as on PostgreSQL.
 - **Book lists:** a huge page number in the address (`?page=99999999999999999999`) shows the last page, as other numbers
   out of range do, instead of an error page.
+- **Google login:** when Google cannot be reached, takes more than 5 seconds to answer or sends an invalid answer, the
+  login page says that logging in failed, instead of an error page.
 
 ## 1.11.0 (2026-12-25)
 
