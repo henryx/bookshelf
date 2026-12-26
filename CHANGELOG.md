@@ -16,6 +16,9 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   out of range do, instead of an error page.
 - **Google login:** when Google cannot be reached, takes more than 5 seconds to answer or sends an invalid answer, the
   login page says that logging in failed, instead of an error page.
+- **NUL characters:** on PostgreSQL, one in a search or a form gave an error page, and one in a CSV stopped the import
+  halfway. A request holding one is now refused with a message, and a CSV row holding one is reported and the others are
+  imported.
 
 ## 1.11.0 (2026-12-25)
 

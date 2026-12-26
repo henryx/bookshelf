@@ -34,6 +34,8 @@ Decisions:
    pages; no microphone or geolocation). So no page can be framed by another site (clickjacking), and pages must not
    use inline `<script>`, `<style>` or `style=""`: htmx's own inline indicator styles are turned off
    (`includeIndicatorStyles`), their rules being in `style.css`. HSTS is set by the HTTPS proxy, not the app.
+ - A query string or form with a NUL character, which PostgreSQL refuses in text, gets a 400 with a message, before
+   any route and on either database. It is not dropped, which would silently change what was sent (e.g. a password).
  - The app's JavaScript is plain scripts in `static/js/`, one per feature (errors, dialogs, rows, suggestions,
    the menu, barcode scanning, offline), with no build step or modules: each is an IIFE adding listeners on
    `document`, and none uses another's code. `base.html` loads them deferred, after htmx, in a fixed order, the
@@ -366,7 +368,7 @@ Decisions:
  - A book already in the collection is skipped, its copies, read and score left as they are; a book repeated in the
    file is added once.
  - Rows are imported one by one: a bad row (no title, invalid ISBN, year, copies, read or score, a value too
-   long) is reported with its row number as in a spreadsheet (the header is row 1), and
+   long or with a NUL character) is reported with its row number as in a spreadsheet (the header is row 1), and
    the others are still imported. An invalid ISBN is quoted as written ("Row 4: not a valid ISBN (123)."), so
    it can be found in the file. The card shows the count added (and new to the catalogue) and skipped, and
    the rows not imported; the collection itself is on its own page.

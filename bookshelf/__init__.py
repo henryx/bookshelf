@@ -2,7 +2,15 @@ from collections.abc import Mapping
 from importlib.metadata import version
 from logging.config import dictConfig
 
-from flask import Flask, Response, current_app, make_response, render_template, request
+from flask import (
+    Flask,
+    Response,
+    abort,
+    current_app,
+    make_response,
+    render_template,
+    request,
+)
 from flask_wtf import CSRFProtect
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -89,6 +97,8 @@ def create_app(overrides: Mapping[str, object] | None = None) -> Flask:
     app.add_template_global(error_id)
     app.register_error_handler(Exception, handle_error)
     app.after_request(add_security_headers)
+    # Before the blueprints' and extensions' own, so nothing reads the text first.
+    app.before_request(refuse_nul_characters)
     db.init_app(app)
     cli.init_app(app)
     login_manager.init_app(app)
@@ -126,6 +136,20 @@ def add_security_headers(response: Response) -> Response:
     """Set SECURITY_HEADERS on every response (HSTS is left to the HTTPS proxy)."""
     response.headers.update(SECURITY_HEADERS)
     return response
+
+
+NUL_REFUSED = "Text cannot contain NUL characters."
+
+
+def refuse_nul_characters() -> None:
+    """
+    400 for a query string or form with a NUL character: PostgreSQL refuses
+    them in text, and nobody types them. Refused rather than dropped, which
+    would silently change what was sent (e.g. a password).
+    """
+    for values in (request.args, request.form):
+        if any("\0" in value for _, value in values.items(multi=True)):
+            abort(400, description=NUL_REFUSED)
 
 
 GENERIC_ERROR = "Something went wrong. Please try again."

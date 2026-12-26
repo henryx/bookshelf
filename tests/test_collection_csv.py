@@ -310,6 +310,21 @@ def test_import_reports_digits_that_are_no_number(db_app, user, column, value, e
     assert _collection(db_app, user) == [("Dune", 1, False), ("Persuasion", 1, False)]
 
 
+@pytest.mark.parametrize(
+    "column", ["title", "authors", "publisher", "series", "volume", "plot"]
+)
+def test_import_reports_nul_characters(db_app, user, column):
+    row = {"title": "Emma", column: "a\0b"}
+    header = ",".join(row)
+    blank = "," * (len(row) - 1)
+    text = f"{header}\nDune{blank}\n{','.join(row.values())}\nPersuasion{blank}\n"
+
+    report = _import(db_app, user, text)
+
+    assert report.errors == [f"Row 3: the {column} cannot contain NUL characters."]
+    assert _collection(db_app, user) == [("Dune", 1, False), ("Persuasion", 1, False)]
+
+
 def test_import_takes_numbers_with_leading_zeros(db_app, user):
     report = _import(db_app, user, f"title,copies\nDune,{'0' * 5000}2\n")
 

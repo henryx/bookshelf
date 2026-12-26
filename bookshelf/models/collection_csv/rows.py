@@ -47,8 +47,11 @@ class Row:
 
 
 def _text(row: dict[str, str], column: str) -> str | None:
-    """A column's trimmed text, None when blank; RowError when too long."""
+    """A column's trimmed text, None when blank; RowError when too long or with a NUL."""
     value = unguard((row.get(column) or "").strip()) or None
+    if value and "\0" in value:
+        # PostgreSQL refuses them in text.
+        raise RowError(f"the {column} cannot contain NUL characters.")
     max_length = _MAX_LENGTHS.get(column)
     if value and max_length and len(value) > max_length:
         raise RowError(f"the {column} cannot be longer than {max_length} characters.")
