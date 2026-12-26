@@ -5,8 +5,8 @@
 // - the collection and the catalogue, as last seen online, are shown again
 //   read-only (js/offline.js disables their forms; see markOffline);
 // - any other page shows the offline page.
-// The saved lists are one user's: they are deleted on login, logout and
-// setup, and when a list redirects (the session has ended).
+// The saved lists are one user's: they are deleted on login (with Google too),
+// logout and setup, and when a list redirects (the session has ended).
 "use strict";
 
 // A new name when PRECACHE changes: activating drops the old cache.
@@ -19,6 +19,8 @@ var LISTS = [root.pathname, new URL("catalogue", root).pathname];
 var SESSION_CHANGES = ["login", "logout", "setup"].map(function (path) {
   return new URL(path, root).pathname;
 });
+// Followed as a link, not posted: it leads to Google and back, logged in.
+var GOOGLE_LOGIN = new URL("login/google", root).pathname;
 var STATIC_PATH = new URL("static/", root).pathname;
 var PRECACHE = [
   "offline",
@@ -74,7 +76,8 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== root.origin) {
     return;
   }
-  if (request.method === "POST" && SESSION_CHANGES.indexOf(url.pathname) !== -1) {
+  if (url.pathname === GOOGLE_LOGIN ||
+      (request.method === "POST" && SESSION_CHANGES.indexOf(url.pathname) !== -1)) {
     // Someone else may be logging in: forget the lists, and let the request through.
     event.waitUntil(caches.delete(PAGES_CACHE));
     return;

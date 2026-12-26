@@ -18,6 +18,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 - **Login limits:** failed logins and wrong current passwords from IPv6 are counted per /64 network instead of per
   address, as one client can use any address in it and sidestep the limits.
+- **Offline lists:** logging in with Google deletes the lists saved for reading offline, as logging in with a password
+  does. A previous user's, whose session had ended without a logout, could be shown offline to the next one.
 
 ## 1.11.1 (2026-12-26)
 

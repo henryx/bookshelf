@@ -54,8 +54,8 @@ Decisions:
      read-only: the worker marks the saved copy (`<body data-offline="<date>">`), and `js/offline.js` shows its date,
      disables its forms, stops htmx requests and reloads the page when the connection is back. Other pages show
      `/offline`.
-   - The saved lists belong to one user: they are deleted when `/login`, `/logout` or `/setup` is posted, and
-     when a list loaded online redirects (the session has ended).
+   - The saved lists belong to one user: they are deleted when `/login`, `/logout` or `/setup` is posted, when
+     `/login/google` is opened, and when a list loaded online redirects (the session has ended).
    - Pages that change data are never cached, and nothing can be changed offline (no queued changes): a
      shared catalogue edited offline would need conflict handling.
 
