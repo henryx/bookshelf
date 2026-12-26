@@ -34,6 +34,10 @@ Decisions:
    pages; no microphone or geolocation). So no page can be framed by another site (clickjacking), and pages must not
    use inline `<script>`, `<style>` or `style=""`: htmx's own inline indicator styles are turned off
    (`includeIndicatorStyles`), their rules being in `style.css`. HSTS is set by the HTTPS proxy, not the app.
+ - Pages and htmx fragments are sent with `Cache-Control: no-store`: the browser would otherwise show a private page
+   again when going back after a logout (`no-cache` does not stop Chrome's back/forward cache), or a fragment instead of
+   the page with the same URL. The price is that going back asks the server again. Static files are kept and revalidated
+   (`no-cache`), and the service worker's offline copies are not concerned.
  - A query string or form with a NUL character, which PostgreSQL refuses in text, gets a 400 with a message, before
    any route and on either database. It is not dropped, which would silently change what was sent (e.g. a password).
  - The app's JavaScript is plain scripts in `static/js/`, one per feature (errors, dialogs, rows, suggestions,

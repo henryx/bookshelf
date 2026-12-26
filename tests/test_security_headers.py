@@ -52,3 +52,16 @@ def test_htmx_does_not_inject_inline_styles(client: FlaskClient):
     html = client.get("/login").get_data(as_text=True)
 
     assert '"includeIndicatorStyles": false' in html
+
+
+def test_pages_are_not_kept_by_the_browser(client: FlaskClient):
+    """Else going back shows them after a logout, or a fragment as its page."""
+    assert client.get("/login").headers["Cache-Control"] == "no-store"
+    assert client.get("/login", headers={"HX-Request": "true"}).headers[
+        "Cache-Control"
+    ] == ("no-store")
+
+
+def test_static_files_are_kept_and_revalidated(client: FlaskClient):
+    for path in ("/static/style.css", "/sw.js"):
+        assert client.get(path).headers["Cache-Control"] == "no-cache"

@@ -20,6 +20,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   address, as one client can use any address in it and sidestep the limits.
 - **Offline lists:** logging in with Google deletes the lists saved for reading offline, as logging in with a password
   does. A previous user's, whose session had ended without a logout, could be shown offline to the next one.
+- **Browser cache:** pages are sent with `Cache-Control: no-store`, so going back after a logout no longer shows a
+  private page. Going back to a list changed by a search or a page link no longer shows the bare list either.
 
 ## 1.11.1 (2026-12-26)
 

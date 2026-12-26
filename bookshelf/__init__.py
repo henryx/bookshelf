@@ -135,8 +135,14 @@ SECURITY_HEADERS = {
 
 
 def add_security_headers(response: Response) -> Response:
-    """Set SECURITY_HEADERS on every response (HSTS is left to the HTTPS proxy)."""
+    """
+    Set SECURITY_HEADERS on every response (HSTS is left to the HTTPS proxy).
+    The browser may keep none of them, but those that say otherwise (static
+    files): going back would show a private page after a logout, or a
+    fragment htmx fetched from the same URL instead of its page.
+    """
     response.headers.update(SECURITY_HEADERS)
+    response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
