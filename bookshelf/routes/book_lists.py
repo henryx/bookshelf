@@ -22,6 +22,10 @@ __all__ = [
 # A book list's search, order, page and page size.
 type ListState = tuple[str, Sort, int, int]
 
+# The highest page asked of the database, whose offsets are 64-bit: far past
+# any list's end, so a higher number shows the last page too.
+_MAX_PAGE = 1_000_000
+
 
 def _sort(value: str | None) -> Sort:
     """The requested order; title for a missing or unknown one."""
@@ -35,7 +39,7 @@ def list_state(values: MultiDict[str, str]) -> ListState:
     """A book list's search, order, page and page size, from a query string or a form."""
     search = values.get("q", "").strip()
     page = values.get("page", 1, type=int) or 1
-    return search, _sort(values.get("sort")), page, page_size(values)
+    return search, _sort(values.get("sort")), min(page, _MAX_PAGE), page_size(values)
 
 
 def author_param(values: MultiDict[str, str]) -> UUID | None:

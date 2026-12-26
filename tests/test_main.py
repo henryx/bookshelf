@@ -343,6 +343,17 @@ def test_page_out_of_range_shows_nearest_page(db_app, client, page):
     assert _titles(rv.get_data(as_text=True)) == ["Dune"]
 
 
+@pytest.mark.parametrize("page", [str(2**31), str(2**63), "9" * 20])
+def test_huge_page_number_shows_the_last_page(db_app, client, page):
+    for n in range(11):
+        _add_book(db_app, f"Book {n:03}")
+
+    rv = client.get(f"/catalogue?page={page}")
+
+    assert rv.status_code == 200
+    assert _titles(rv.get_data(as_text=True)) == ["Book 010"]
+
+
 def test_htmx_request_returns_only_the_list(db_app, client):
     _add_book(db_app, "Dune")
 

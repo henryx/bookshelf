@@ -12,6 +12,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
   the import halfway with an error page: its row is reported and the others are imported.
 - **Editing a book on Firebird:** saving a book at the same moment as someone else no longer fails with an error page:
   the later save is kept, as on PostgreSQL.
+- **Book lists:** a huge page number in the address (`?page=99999999999999999999`) shows the last page, as other numbers
+  out of range do, instead of an error page.
 
 ## 1.11.0 (2026-12-25)
 

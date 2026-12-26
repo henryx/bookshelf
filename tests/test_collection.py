@@ -456,6 +456,17 @@ def test_collection_page_lists_own_books_with_copies(db_app, client, user, other
     assert "hx-indicator" in html
 
 
+@pytest.mark.parametrize("page", [str(2**31), str(2**63), "9" * 20])
+def test_collection_huge_page_number_shows_the_last_page(db_app, client, user, page):
+    for n in range(11):
+        _book(db_app, user, f"Book {n:03}")
+
+    rv = client.get(f"/?page={page}")
+
+    assert rv.status_code == 200
+    assert _titles(rv.get_data(as_text=True)) == ["Book 010"]
+
+
 def test_empty_collection_says_so(client):
     html = client.get("/").get_data(as_text=True)
 
