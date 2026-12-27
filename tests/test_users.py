@@ -555,7 +555,7 @@ def test_refused_login_removal_retries_after_a_conflict(
     )
     with (
         db_app.app_context(),
-        caplog.at_level(logging.DEBUG, logger="bookshelf.models.users"),
+        caplog.at_level(logging.INFO, logger="bookshelf.db"),
     ):
         session = get_session()
         allowed = start_login_attempt(
@@ -573,10 +573,7 @@ def test_refused_login_removal_retries_after_a_conflict(
     assert not allowed
     assert len(calls) == 2
     assert failures == 0
-    assert (
-        f"Retrying removal of refused login for {user.email} from 192.0.2.1"
-        in caplog.messages
-    )
+    assert any(m.startswith("Running again after a conflict") for m in caplog.messages)
 
 
 UPDATE_CONFLICT = 335544451

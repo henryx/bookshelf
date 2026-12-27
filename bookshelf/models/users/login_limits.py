@@ -1,27 +1,25 @@
 """Login limits: failed attempts per email and IP, and per IP."""
 
-import logging
 from datetime import datetime
 from ipaddress import IPv6Address, ip_address
 
-from sqlalchemy import delete, func, insert, select
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import ColumnElement, delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from bookshelf.config import DatabaseBackend
-from bookshelf.db import backend_of, execute_change, is_update_conflict
+from bookshelf.db import (
+    backend_of,
+    execute_change,
+    read_committed,
+    retry_conflicts,
+)
 from bookshelf.db.orm import LoginFailureRow, UserRow
 from bookshelf.db.sql import minutes_ago, record_key
 from bookshelf.models.users.model import normalise_email
 
-# Concurrent refused attempts that may each have to retry removing their row.
-_REMOVE_ATTEMPT_TRIES = 10
-
 # The bits of an IPv6 address that name its network: the rest, a /64, is one
 # client's, who can use any address in it.
 _IPV6_NETWORK = ~((1 << 64) - 1)
-
-logger = logging.getLogger(__name__)
 
 
 def _counted_as(ip: str) -> str:
@@ -67,19 +65,17 @@ def start_login_attempt(
     lock the real user out. Unknown emails are limited too, so a block does
     not reveal which accounts exist. The email's failures from this IP older
     than window_minutes are pruned; only those, so concurrent attempts for
-    other emails or IPs never delete the same rows and conflict.
+    other emails or IPs never wait for each other to delete the same rows.
 
     The failure's ID is the email's user, or NULL for an unknown email.
     """
     email = normalise_email(email)
     ip = _counted_as(ip)
-    execute_change(
+    _delete_failures(
         session,
-        delete(LoginFailureRow).where(
-            LoginFailureRow.email == email,
-            LoginFailureRow.ip_address == ip,
-            LoginFailureRow.attempted_at <= minutes_ago(window_minutes),
-        ),
+        LoginFailureRow.email == email,
+        LoginFailureRow.ip_address == ip,
+        LoginFailureRow.attempted_at <= minutes_ago(window_minutes),
     )
     attempted_at = session.scalars(
         insert(LoginFailureRow)
@@ -116,16 +112,28 @@ def _remove_attempt(
     try again, now seeing that row gone; PostgreSQL skips a row another
     removal holds, picking the next.
     """
-    for _ in range(_REMOVE_ATTEMPT_TRIES - 1):
-        try:
-            _delete_one_failure(session, email, ip, attempted_at)
-            return
-        except DBAPIError as e:
-            if not is_update_conflict(e):
-                raise
-            session.rollback()
-            logger.debug("Retrying removal of refused login for %s from %s", email, ip)
-    _delete_one_failure(session, email, ip, attempted_at)
+    retry_conflicts(
+        session, lambda: _delete_one_failure(session, email, ip, attempted_at)
+    )
+
+
+def _delete_failures(session: Session, *conditions: ColumnElement[bool]) -> int:
+    """
+    Delete the failures, in a read committed transaction of its own, and
+    return how many were deleted. Ones another request is deleting are waited
+    for: PostgreSQL then skips them; Firebird reports a conflict, and run
+    again it finds them gone.
+    """
+
+    def run() -> int:
+        with read_committed(session):
+            deleted = execute_change(
+                session, delete(LoginFailureRow).where(*conditions)
+            ).rowcount
+            session.commit()
+        return deleted
+
+    return retry_conflicts(session, run)
 
 
 def _delete_one_failure(
@@ -192,14 +200,9 @@ def prune_login_failures(session: Session, *, window_minutes: int) -> int:
     towards a block, and return how many were deleted. Logins prune only
     their own email and IP, so this clears the rest (run it periodically).
     """
-    deleted = execute_change(
-        session,
-        delete(LoginFailureRow).where(
-            LoginFailureRow.attempted_at <= minutes_ago(window_minutes)
-        ),
-    ).rowcount
-    session.commit()
-    return deleted
+    return _delete_failures(
+        session, LoginFailureRow.attempted_at <= minutes_ago(window_minutes)
+    )
 
 
 def clear_login_failures(session: Session, email: str, ip: str) -> None:
@@ -207,11 +210,8 @@ def clear_login_failures(session: Session, email: str, ip: str) -> None:
     Forget the email's failures from this IP (or IPv6 network, as
     start_login_attempt), after it logged in from there.
     """
-    execute_change(
+    _delete_failures(
         session,
-        delete(LoginFailureRow).where(
-            LoginFailureRow.email == normalise_email(email),
-            LoginFailureRow.ip_address == _counted_as(ip),
-        ),
+        LoginFailureRow.email == normalise_email(email),
+        LoginFailureRow.ip_address == _counted_as(ip),
     )
-    session.commit()

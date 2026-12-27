@@ -7,7 +7,7 @@ from uuid import UUID
 import pytest
 from flask import Flask
 from flask.testing import FlaskClient
-from raw_db import raw
+from raw_db import RawConnection, raw
 from sqlalchemy import insert, select
 
 from bookshelf import create_app
@@ -20,6 +20,7 @@ from bookshelf.models.users import (
     clear_login_failures,
     delete_user,
     find_by_id,
+    prune_login_failures,
     set_password,
     set_role,
 )
@@ -488,6 +489,46 @@ def test_concurrent_logins_with_expired_failures_succeed(db_app: Flask):
             statuses = list(pool.map(attempt, emails))
 
         assert statuses == [200] * len(emails)
+
+
+def test_concurrent_logins_of_one_user_succeed(
+    db_app: Flask, user: User, password: str
+):
+    """Each clears the failures, and prunes the expired ones, of all of them."""
+    attempts = 4  # under the limit: each counts as a failure until it succeeds
+    start = Barrier(attempts)
+
+    def attempt(_: int) -> int:
+        client = db_app.test_client()
+        start.wait()
+        return _login(client, user.email, password).status_code
+
+    # The conflict is a race, so give it several chances to happen.
+    for _ in range(5):
+        _add_old_failures(db_app, user.email, 3, minutes_ago=30)
+        with ThreadPoolExecutor(max_workers=attempts) as pool:
+            statuses = list(pool.map(attempt, range(attempts)))
+
+        assert statuses == [302] * attempts
+    with db_app.app_context():
+        assert _failures(user.email) == 0
+
+
+def test_prune_failures_being_deleted_meanwhile(
+    db_app: Flask, user: User, other_conn: RawConnection, race: Callable[..., object]
+):
+    """Counts only what it deleted itself."""
+    _add_old_failures(db_app, user.email, 2, minutes_ago=30)
+    _add_old_failures(db_app, "other@example.com", 1, minutes_ago=30)
+    with other_conn.cursor() as cur:
+        cur.execute("DELETE FROM LOGIN_FAILURES WHERE EMAIL = ?", (user.email,))
+
+    deleted = race(
+        lambda session: prune_login_failures(session, window_minutes=15),
+        "DELETE FROM LOGIN_FAILURES",
+    )
+
+    assert deleted == 1
 
 
 def test_login_prunes_only_own_expired_failures(db_client: FlaskClient, user: User):

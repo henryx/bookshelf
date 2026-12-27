@@ -20,8 +20,13 @@ __all__ = [
     "execute_change",
     "read_committed",
     "retry_after_concurrent_change",
+    "retry_conflicts",
     "try_change",
 ]
+
+# Tries at a change of rows that other requests change too (retry_conflicts):
+# each of those can be the cause of one more.
+_CONFLICT_TRIES = 10
 
 logger = logging.getLogger(__name__)
 
@@ -103,4 +108,23 @@ def retry_after_concurrent_change[T](
         if not concurrent and not (also and also(e)):
             raise
         logger.info("Running again after a concurrent change: %s", e.orig)
+    return run()
+
+
+def retry_conflicts[T](session: Session, run: Callable[[], T]) -> T:
+    """
+    Return run(), running it again each time another transaction changed or
+    deleted the same rows meanwhile, up to _CONFLICT_TRIES times in all: for
+    rows that many requests may change at once, such as those of a login,
+    where running once more (retry_after_concurrent_change) can meet the
+    next one. `run` commits its own transaction, rolled back here if it fails.
+    """
+    for _ in range(_CONFLICT_TRIES - 1):
+        try:
+            return run()
+        except DBAPIError as e:
+            if not (is_update_conflict(e) or is_concurrent_delete(e)):
+                raise
+            session.rollback()
+            logger.info("Running again after a conflict: %s", e.orig)
     return run()

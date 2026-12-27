@@ -4,6 +4,13 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+### Fixes
+
+- **Login:** logging in twice at the same moment, from the same address, no longer fails one of the two with an error
+  page.
+
 ## 1.12.0 (2026-12-26)
 
 ### Changes

@@ -137,9 +137,9 @@ Decisions:
    Rows for an email and IP that never try again are left behind, so the `prune-login-failures` CLI command
    deletes all expired failures and is meant to run periodically (e.g. hourly from cron); without it the table
    only grows. It needs no admin credentials, like `init-db`, since it removes only rows that no longer count.
-   Known limitation: concurrent attempts for the same email and IP, or a prune run at the same moment as a login
-   that deletes the same rows, can still hit the update conflict. That one request fails (or the prune run, which
-   the next run catches up on); this is rare enough to be accepted.
+   Concurrent attempts for the same email and IP, or a prune run at the same moment as a login, can still delete
+   the same rows: these deletes are read committed and wait for each other, and one that meets an update conflict
+   on Firebird is run again (up to 10 times), then seeing the rows gone.
    All limits are configurable (`APP_LOGIN_MAX_FAILURES`, `APP_LOGIN_MAX_IP_FAILURES`, `APP_LOGIN_BLOCK_MINUTES`;
    see README); 5, 20 and 15 are the defaults.
  - Emails must be valid addresses (checked with `email-validator`, no DNS lookup), on the login form and when
