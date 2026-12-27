@@ -345,13 +345,16 @@ class _Response:
 @dataclass
 class OnlineCatalogues:
     """
-    What Google Books and Open Library answer the book lookup: a JSON
+    What Google Books, OPAC SBN and Open Library answer the book lookup: a JSON
     payload, an HTTP error status, or an exception raised; by default that
     they have no such book. `calls`: the services asked, in order.
     """
 
     google: object = field(default_factory=lambda: {"totalItems": 0})
+    sbn: object = field(default_factory=lambda: {"numFound": 0, "briefRecords": []})
     open_library: object = field(default_factory=dict)
+    # OPAC SBN's records of one ISBN, as it is asked for (sbn_has); else `sbn`.
+    sbn_records: dict[str, object] = field(default_factory=dict)
     calls: list[str] = field(default_factory=list)
     # The headers of each request, as `calls`.
     headers: list[dict[str, str]] = field(default_factory=list)
@@ -359,20 +362,36 @@ class OnlineCatalogues:
     def google_has(self, **volume_info: object) -> None:
         self.google = {"totalItems": 1, "items": [{"volumeInfo": volume_info}]}
 
+    def sbn_has(self, isbn: str, *records: dict[str, object]) -> None:
+        self.sbn_records[isbn] = {
+            "numFound": len(records),
+            "briefRecords": list(records),
+        }
+
     def open_library_has(self, isbn: str, **book: object) -> None:
         self.open_library = {f"ISBN:{isbn}": book}
 
 
 @pytest.fixture
 def online_catalogues(monkeypatch: pytest.MonkeyPatch) -> OnlineCatalogues:
-    """Google Books and Open Library, stubbed: no test reaches the internet."""
+    """Google Books, OPAC SBN and Open Library, stubbed: no test reaches the internet."""
     catalogues = OnlineCatalogues()
 
-    def get(url: str, *, headers: dict[str, str], **_kwargs: object) -> _Response:
-        name = "google" if "googleapis.com" in url else "open_library"
+    names = {
+        "www.googleapis.com": "google",
+        "opac.sbn.it": "sbn",
+        "openlibrary.org": "open_library",
+    }
+
+    def get(
+        url: str, *, params: dict[str, str], headers: dict[str, str], **_kwargs: object
+    ) -> _Response:
+        name = names[url.split("/")[2]]
         catalogues.calls.append(name)
         catalogues.headers.append(headers)
         answer = getattr(catalogues, name)
+        if name == "sbn":
+            answer = catalogues.sbn_records.get(params["isbn"], answer)
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, int):

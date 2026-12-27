@@ -557,9 +557,10 @@ Decisions:
    title. A title several catalogue books share is not loaded even when picked; its ISBN tells them apart.
  - The publication year is between 1 and 9999; copies between 1 and 999.
  - "Look up", next to the ISBN, fills in the form from the book's ISBN online: Google Books first (the best
-   coverage, Italian editions included, and a description for the plot), else Open Library (open data, no
-   quota). The server asks them (`models/books/lookup.py`), not the browser: the Content-Security-Policy lets
-   pages reach only the app. Nothing is saved: the user checks the form and adds the book as usual.
+   coverage, Italian editions included, and a description for the plot), else, for an Italian ISBN (978-88 or
+   979-12), OPAC SBN (the catalogue of the Italian libraries), else Open Library (open data, no quota).
+   The server asks them (`models/books/lookup.py`), not the browser: the Content-Security-Policy lets pages reach
+   only the app. Nothing is saved: the user checks the form and adds the book as usual.
    - Only the fields left empty are filled (title, authors, publisher, year, plot, categories); what the user
      typed stays. Authors and categories are filled only when all their rows are empty. A notice says which
      fields were filled and from where.
@@ -567,16 +568,23 @@ Decisions:
      Frank"); one word is a surname. Names like "Ursula K. Le Guin" come out wrong and are fixed by hand.
    - Google Books' description loses its HTML. Open Library's subjects ("Large type books") are not used as
      categories, and it has no plot.
+   - OPAC SBN is asked as its mobile app does (`opac.sbn.it/opacmobilegw`): no credentials, but undocumented, so
+     it may change without notice; the lookup then says so, or goes on without it. ICCU's own API
+     (`api.iccu.sbn.it`) needs an account for each installation. It is asked for the ISBN, then for its ISBN-10,
+     the only one many books from before 2007 have there. Of several printings the earliest is taken. It gives
+     the title (without its credits), the main author, the publisher and the year, no plot; other authors are
+     added by hand. Its data are reportedly under CC BY 3.0 IT, to be confirmed with ICCU.
    - An ISBN already in the catalogue is not looked up: the form offers that book, as when adding it.
    - Google Books is asked with the API key `APP_GOOGLE_BOOKS_API_KEY` when it is set; without one, Google
      allows fewer lookups a day. The key is sent in the `X-goog-api-key` header, not in the URL: a failed
      request's error, which is logged, shows the URL.
-   - Each service gets 5 seconds. One that fails (unreachable, too slow, an error or over Google's daily quota)
-     is logged and the other is asked; if none has the book and one failed,
+   - Each request gets 5 seconds. A service that fails (unreachable, too slow, an error or over Google's daily
+     quota) is logged and the next is asked; if none has the book and one failed,
      the form says which could not be reached, since it may have the book. The server needs outbound HTTPS
-     to `www.googleapis.com` and `openlibrary.org`, and the ISBN is all it sends them.
-   - A lookup can so take 10 seconds. gunicorn's workers have 4 threads each (`APP_THREADS`), so the others go on
-     being answered: with one thread, two lookups held both workers of a pod, and the next page took 9 seconds.
+     to `www.googleapis.com`, `opac.sbn.it` and `openlibrary.org`, and the ISBN is all it sends them.
+   - A lookup can so take 10 seconds, or 20 for an Italian book (OPAC SBN may be asked twice).
+     gunicorn's workers have 4 threads each (`APP_THREADS`), so the others go on being answered:
+     with one thread, two lookups held both workers of a pod, and the next page took 9 seconds.
  - "Scan", next to "Look up", reads the barcode on the back cover with the camera: the EAN-13 of a book is its
    ISBN-13 (978 or 979), which fills the ISBN and is looked up as above. A serial's (977, its ISSN) fills the
    field too, with its add-on when ZXing reads one, and is not looked up: a note under the field names the

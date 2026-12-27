@@ -55,6 +55,15 @@ def _isbn_10_valid(isbn: str) -> bool:
     return sum(d * (10 - i) for i, d in enumerate(digits)) % 11 == 0
 
 
+def isbn_10_of(isbn_13: str) -> str | None:
+    """The ISBN-10 a book had until 2007; None for one that has none (979)."""
+    if not isbn_13.startswith("978"):
+        return None
+    first_9 = isbn_13[3:12]
+    check = -sum(int(d) * (10 - i) for i, d in enumerate(first_9)) % 11
+    return first_9 + ("X" if check == 10 else str(check))
+
+
 def _tidy_isbn(text: str) -> str:
     """
     Undo what spreadsheets and copying do to an ISBN: drop invisible

@@ -1,7 +1,8 @@
-"""Looking a book up online by its ISBN: Google Books, then Open Library."""
+"""Looking a book up online by its ISBN: Google Books, OPAC SBN (Italian ones), Open Library."""
 
 import html
 import logging
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,14 +10,27 @@ from importlib.metadata import version
 
 import requests
 
+from bookshelf.models.books.isbn import isbn_10_of
 from bookshelf.models.books.model import Author
 
 GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
+# The catalogue of the Italian libraries, as its mobile app asks it: without
+# credentials, unlike ICCU's API (api.iccu.sbn.it), but undocumented.
+OPAC_SBN_URL = "https://opac.sbn.it/opacmobilegw/search.json"
 OPEN_LIBRARY_URL = "https://openlibrary.org/api/books"
-# Seconds to wait for each service: both in turn stay well within a request.
+# Seconds to wait for each request: at most four in turn (OPAC SBN may take
+# two), within APP_TIMEOUT.
 _TIMEOUT = 5
 _HEADERS = {"User-Agent": f"Bookshelf/{version('bookshelf')}"}
-_YEAR = re.compile(r"\b\d{4}\b")
+# Also next to letters: OPAC SBN has "c1950" and "stampa2009".
+_YEAR = re.compile(r"(?<!\d)\d{4}(?!\d)")
+# The ISBNs of Italian publishers.
+_ITALIAN = ("97888", "97912")
+# In OPAC SBN: the marks around the words sorting skips, an author's dates,
+# and a publication's "place : publisher, year", without a publisher if unknown.
+_SBN_MARKS = re.compile(r"[\x80-\x9f]")
+_SBN_DATES = re.compile(r"<[^>]*>")
+_SBN_PUBLISHER = re.compile(r" : (?!\[?s\.\s?n\.)([^,;]+)", re.IGNORECASE)
 # A description's line and paragraph ends, and its other tags.
 _BREAK = re.compile(r"<(?:br|/p|/div|/li)\b[^>]*>", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]*>")
@@ -51,16 +65,18 @@ class BookLookupError(Exception):
 
 def look_up_isbn(isbn: str, *, google_books_key: str | None = None) -> FoundBook | None:
     """
-    The book with this ISBN-13 as Google Books has it, else as Open Library
-    has it; None when neither has it. Raises BookLookupError when a service
-    could not be asked (unreachable, too slow, an error or over its quota)
-    and no other had the book. `google_books_key`: a Google Books API key,
+    The book with this ISBN-13 as Google Books has it, else, an Italian one,
+    as OPAC SBN has it, else as Open Library has it; None when none has it.
+    Raises BookLookupError when a service could not be asked (unreachable,
+    too slow, an error or over its quota) and no other had the book. `google_books_key`: a Google Books API key,
     for more lookups a day than Google allows without one.
     """
-    sources: tuple[tuple[str, Callable[[], FoundBook | None]], ...] = (
-        ("Google Books", lambda: _from_google_books(isbn, google_books_key)),
-        ("Open Library", lambda: _from_open_library(isbn)),
-    )
+    sources: list[tuple[str, Callable[[], FoundBook | None]]] = [
+        ("Google Books", lambda: _from_google_books(isbn, google_books_key))
+    ]
+    if isbn.startswith(_ITALIAN):
+        sources.append(("OPAC SBN", lambda: _from_opac_sbn(isbn)))
+    sources.append(("Open Library", lambda: _from_open_library(isbn)))
     failed = []
     for source, find in sources:
         try:
@@ -95,6 +111,52 @@ def _from_google_books(isbn: str, key: str | None) -> FoundBook | None:
         plot=_plain(_text(info, "description")),
         categories=tuple(_texts(info, "categories")),
     )
+
+
+def _from_opac_sbn(isbn: str) -> FoundBook | None:
+    """
+    The earliest printing OPAC SBN has with this ISBN. Books published
+    before 2007 often have their ISBN-10 only, so that is asked for next.
+    """
+    for code in (isbn, isbn_10_of(isbn)):
+        if code is None:
+            continue
+        answer = _get_json(OPAC_SBN_URL, {"isbn": code}, {})
+        records = [r for r in _list(answer, "briefRecords") if _sbn_title(r)]
+        if records:
+            return min(
+                map(_sbn_book, records),
+                key=lambda book: book.publication_year or math.inf,
+            )
+    return None
+
+
+def _sbn_book(record: object) -> FoundBook:
+    # No plot in this catalogue, nor categories; other authors than the main
+    # one are only in the title's credits and in the full record.
+    author = _tidy(_SBN_DATES.sub("", _text(record, "autorePrincipale") or ""))
+    publication = _text(record, "pubblicazione") or ""
+    publisher = _SBN_PUBLISHER.search(publication)
+    return FoundBook(
+        source="OPAC SBN",
+        title=_sbn_title(record),
+        authors=(_sbn_author(author),) if author else (),
+        publisher=_tidy(publisher[1].strip("[] ")) if publisher else None,
+        publication_year=_year(publication),
+        plot=None,
+        categories=(),
+    )
+
+
+def _sbn_title(record: object) -> str | None:
+    """The title without its credits: "Title : subtitle / credits"."""
+    text = _SBN_MARKS.sub("", _text(record, "titolo") or "")
+    return _tidy(text.partition(" / ")[0].replace(" : ", ": "))
+
+
+def _sbn_author(text: str) -> Author:
+    """A person has a comma ("Orwell, George"); any other name is kept whole."""
+    return _author(text) if "," in text else Author("", text)
 
 
 def _from_open_library(isbn: str) -> FoundBook | None:

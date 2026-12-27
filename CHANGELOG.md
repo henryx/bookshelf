@@ -6,6 +6,11 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 ## Unreleased
 
+### New
+
+- **Italian books:** "Look up" also asks OPAC SBN, the catalogue of the Italian libraries, for Italian ISBNs (978-88 and
+  979-12) that Google Books does not have. The server needs outbound HTTPS to `opac.sbn.it`.
+
 ### Fixes
 
 - **Login:** logging in twice at the same moment, from the same address, no longer fails one of the two with an error

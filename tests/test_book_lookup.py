@@ -174,6 +174,185 @@ def test_look_up_when_both_fail(online_catalogues):
         look_up_isbn(DUNE_ISBN)
 
 
+# Italian books, in OPAC SBN
+
+ITALIAN_ISBN = "9788804668237"
+
+
+def _sbn_record(**fields: str) -> dict[str, object]:
+    """A record as OPAC SBN gives it; it leaves out the fields it lacks."""
+    return {"isbn": "978-88-04-66823-7", "tipo": "Testo a stampa", **fields}
+
+
+def test_look_up_finds_an_italian_book_in_opac_sbn(online_catalogues):
+    online_catalogues.sbn_has(
+        ITALIAN_ISBN,
+        _sbn_record(
+            titolo="1984 / George Orwell ; traduzione di Stefano Manferlotti",
+            autorePrincipale="Orwell, George",
+            pubblicazione="Milano : Mondadori, 2016",
+        ),
+    )
+
+    found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found == FoundBook(
+        source="OPAC SBN",
+        title="1984",
+        authors=(Author("George", "Orwell"),),
+        publisher="Mondadori",
+        publication_year=2016,
+        plot=None,
+        categories=(),
+    )
+    assert online_catalogues.calls == ["google", "sbn"]
+
+
+def test_look_up_of_an_italian_book_google_has_does_not_ask_opac_sbn(
+    online_catalogues,
+):
+    online_catalogues.google_has(title="1984")
+
+    look_up_isbn(ITALIAN_ISBN)
+
+    assert online_catalogues.calls == ["google"]
+
+
+@pytest.mark.parametrize(
+    ("isbn", "calls"),
+    [
+        # OPAC SBN is asked for a 978 ISBN's ISBN-10 too; a 979 one has none.
+        (ITALIAN_ISBN, ["google", "sbn", "sbn", "open_library"]),
+        ("9791255901464", ["google", "sbn", "open_library"]),
+        ("9791032305690", ["google", "open_library"]),  # French
+        (DUNE_ISBN, ["google", "open_library"]),
+    ],
+)
+def test_look_up_asks_opac_sbn_for_italian_books_only(online_catalogues, isbn, calls):
+    assert look_up_isbn(isbn) is None
+    assert online_catalogues.calls == calls
+
+
+@pytest.mark.parametrize(
+    ("isbn", "isbn_10"),
+    [("9788806148607", "8806148605"), ("9788807810312", "880781031X")],
+)
+def test_look_up_finds_a_book_opac_sbn_has_under_its_isbn_10(
+    online_catalogues, isbn, isbn_10
+):
+    """Those published before 2007 often are."""
+    online_catalogues.sbn_has(isbn_10, _sbn_record(titolo="Grandi speranze"))
+
+    found = look_up_isbn(isbn)
+
+    assert found is not None and found.title == "Grandi speranze"
+
+
+@pytest.mark.parametrize(
+    ("given", "title"),
+    [
+        ("Cucina contadina", "Cucina contadina"),
+        (
+            "Maus : racconto di un sopravvissuto / Art Spiegelman",
+            "Maus: racconto di un sopravvissuto",
+        ),
+        ("\x88Il \x89nome della rosa / Umberto Eco", "Il nome della rosa"),
+    ],
+)
+def test_look_up_tidies_an_opac_sbn_title(online_catalogues, given, title):
+    """Without who is responsible for it, nor the marks around what sorting skips."""
+    online_catalogues.sbn_has(ITALIAN_ISBN, _sbn_record(titolo=given))
+
+    found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found is not None and found.title == title
+
+
+@pytest.mark.parametrize(
+    ("given", "author"),
+    [
+        ("Levi, Primo <1919-1987>", Author("Primo", "Levi")),
+        ("Ellis, Bret Easton <1964-    >", Author("Bret Easton", "Ellis")),
+        ("Homerus", Author("", "Homerus")),
+        # Persons have a comma: this is a body, or known by the whole name.
+        ("Touring club italiano", Author("", "Touring club italiano")),
+    ],
+)
+def test_look_up_reads_an_opac_sbn_author(online_catalogues, given, author):
+    online_catalogues.sbn_has(
+        ITALIAN_ISBN, _sbn_record(titolo="Guida", autorePrincipale=given)
+    )
+
+    found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found is not None and found.authors == (author,)
+
+
+@pytest.mark.parametrize(
+    ("given", "publisher", "year"),
+    [
+        ("Milano : Bompiani, [2014]", "Bompiani", 2014),
+        ("Torino : Einaudi, c1950", "Einaudi", 1950),
+        ("Torino : Einaudi, stampa2009", "Einaudi", 2009),
+        ("Torino : Einaudi, \\1998!", "Einaudi", 1998),
+        ("Firenze ; Milano : Giunti Demetra, 2010", "Giunti Demetra", 2010),
+        ("Torino : Einaudi ; Milano : Mondadori, 2001", "Einaudi", 2001),
+        ("Milano : Mondadori", "Mondadori", None),
+        ("[Milano : Mondadori], 1998", "Mondadori", 1998),
+        ("Milano, 1950", None, 1950),
+        ("[S.l. : s.n.], 1980", None, 1980),
+    ],
+)
+def test_look_up_reads_an_opac_sbn_publication(
+    online_catalogues, given, publisher, year
+):
+    online_catalogues.sbn_has(
+        ITALIAN_ISBN, _sbn_record(titolo="Guida", pubblicazione=given)
+    )
+
+    found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found is not None
+    assert (found.publisher, found.publication_year) == (publisher, year)
+
+
+def test_look_up_takes_the_earliest_of_opac_sbns_printings(online_catalogues):
+    online_catalogues.sbn_has(
+        ITALIAN_ISBN,
+        _sbn_record(titolo="1984", pubblicazione="Milano : Mondadori, 2019"),
+        _sbn_record(titolo="1984", pubblicazione="Milano : Mondadori"),
+        _sbn_record(titolo="1984", pubblicazione="Milano : Mondadori, 2016"),
+    )
+
+    found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found is not None and found.publication_year == 2016
+
+
+@pytest.mark.parametrize("answer", [503, requests.Timeout("slow")])
+def test_look_up_asks_open_library_when_opac_sbn_fails(
+    online_catalogues, caplog, answer
+):
+    online_catalogues.sbn = answer
+    online_catalogues.open_library_has(ITALIAN_ISBN, title="1984")
+
+    with caplog.at_level(logging.WARNING):
+        found = look_up_isbn(ITALIAN_ISBN)
+
+    assert found is not None and found.source == "Open Library"
+    assert f"Looking up ISBN {ITALIAN_ISBN} in OPAC SBN failed" in caplog.messages
+
+
+@pytest.mark.parametrize(
+    "answer", [[], {"briefRecords": None}, {"briefRecords": ["1984", {}]}]
+)
+def test_look_up_of_an_unexpected_opac_sbn_answer(online_catalogues, answer):
+    """Its interface is undocumented: anything else than records is no book."""
+    online_catalogues.sbn = answer
+
+    assert look_up_isbn(ITALIAN_ISBN) is None
+
+
 # The form's Look up button
 
 
@@ -236,6 +415,17 @@ def test_look_up_fills_the_empty_fields(client, online_catalogues):
         "from Google Books." in html
     )
     assert 'class="error"' not in html
+
+
+def test_look_up_names_opac_sbn_as_the_source(client, online_catalogues):
+    online_catalogues.sbn_has(
+        ITALIAN_ISBN, _sbn_record(titolo="1984", autorePrincipale="Orwell, George")
+    )
+
+    html = _look_up(client, isbn=ITALIAN_ISBN).get_data(as_text=True)
+
+    assert _value(html, "title") == "1984"
+    assert "Filled in title and authors from OPAC SBN." in html
 
 
 def test_look_up_keeps_what_was_typed(client, online_catalogues):

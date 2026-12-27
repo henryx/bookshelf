@@ -118,9 +118,10 @@ added, in pages of 10, 50 or 100 books ("Show", next to the order; 10 unless cho
 "Add book" dialog. Authors are rows of name and surname, and categories rows of one field (a book can have
 several); in both "+" adds a row and "−" removes one. The author, category and publisher fields suggest existing
 entries as you type, and picking an author fills both name and surname. The book is added to the shared catalogue
-and to your own collection. "Look up", next to the ISBN, fills in the empty fields from Google Books or Open
-Library (see `APP_GOOGLE_BOOKS_API_KEY`). "Scan" reads the ISBN from the book's barcode with the phone camera and
-looks it up; browsers give pages the camera only over HTTPS (or on localhost), so it shows only there. Serials
+and to your own collection. "Look up", next to the ISBN, fills in the empty fields from Google Books,
+OPAC SBN (Italian books) or Open Library (see `APP_GOOGLE_BOOKS_API_KEY`). "Scan" reads the ISBN from the book's
+barcode with the phone camera and looks it up; browsers give pages the camera only over HTTPS (or on localhost), so
+it shows only there. Serials
 (magazines, journals) go in the same field by their ISSN (`0317-8471`, the issue after a space: `0317-8471 05`)
 or their barcode (`977…`), and each issue is an item of its own; see "Serials (ISSN)" in
 [docs/bookshelf.md](docs/bookshelf.md).
