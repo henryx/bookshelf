@@ -324,6 +324,35 @@ def test_copy_collection_keeping_the_targets_books(
     assert _collection(db_app, user) == {dune: (2, True), emma: (3, False)}
 
 
+@pytest.mark.parametrize(
+    ("mode", "copied", "copies"),
+    [
+        (CopyMode.KEEP, CopiedCollection(added=0, updated=0, removed=0), 1),
+        (CopyMode.ADD, CopiedCollection(added=0, updated=1, removed=0), 3),
+        (CopyMode.REPLACE, CopiedCollection(added=1, updated=0, removed=1), 2),
+    ],
+)
+def test_copy_collection_while_the_target_adds_the_same_book(
+    db_app, user, other, other_conn, race, mode, copied, copies
+):
+    """Run again, the copy finds the book there."""
+    dune = _book(db_app, user, "Dune", copies=2)
+    with other_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO COLLECTION_ITEMS (COLLECTION_ID, BOOK_ID, COPIES) "
+            "SELECT COLLECTION_ID, ?, 1 FROM USERS WHERE ID = ?",
+            (dune, other.id),
+        )
+
+    result = race(
+        lambda session: copy_collection(session, user.id, other.id, mode),
+        "INSERT INTO COLLECTION_ITEMS",
+    )
+
+    assert result == copied
+    assert _collection(db_app, other) == {dune: (copies, False)}
+
+
 def test_copy_collection_keeping_twice_changes_nothing(
     db_app, user, other, two_collections
 ):

@@ -176,7 +176,7 @@ def copy_collection(
 
     One read committed transaction of its own, as in _change_entry: all of it
     or nothing, and run again when a target entry it adds copies to is being
-    removed meanwhile.
+    removed meanwhile, or a book it copies is being added to the target.
     """
 
     def copy() -> CopiedCollection:
@@ -210,7 +210,8 @@ def copy_collection(
             session.commit()
         return CopiedCollection(added=added, updated=updated, removed=removed)
 
-    return retry_after_concurrent_change(copy)
+    # The only key a copy can violate is that of a book added meanwhile.
+    return retry_after_concurrent_change(copy, also=is_unique_violation)
 
 
 def _change_entry(session: Session, change: Callable[[], bool]) -> bool:

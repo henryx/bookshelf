@@ -10,6 +10,8 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 
 - **Login:** logging in twice at the same moment, from the same address, no longer fails one of the two with an error
   page.
+- **Copying a collection:** a copy no longer fails with an error page when the other user adds one of the same books at
+  the same moment.
 
 ## 1.12.0 (2026-12-26)
 

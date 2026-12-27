@@ -232,7 +232,8 @@ the books the other user already has, the admin chooses one of:
 
 The list then reloads saying what changed ("2 books added, 1 book removed"), and the copy is logged with the admin
 who made it. A collection cannot be copied to its own user, nor to one who shares it (they are not offered). The copy is
-one transaction: all of it or nothing.
+one transaction: all of it or nothing. If the other user adds one of the books at the same moment, it is run again
+and treats that book as one they already have.
 
 **Sharing a collection.** The details dialog has a "Shared collection" form. For a user with a collection of their
 own, the admin picks another user and confirms: the user's books are merged into the other's collection, which both
