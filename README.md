@@ -1,7 +1,7 @@
 # Bookshelf - A Book library app
 
 A self-hosted web app to manage a book library, built with Flask, HTMX and Firebird or PostgreSQL.
-Requirements and decisions are in [docs/bookshelf.md](docs/bookshelf.md).
+Requirements and decisions are in [docs/](docs/README.md).
 
 ![Your collection: the books you own, with their authors, year, your score in stars, copies and whether you have read them](docs/screenshots/collection.png)
 
@@ -124,7 +124,7 @@ barcode with the phone camera and looks it up; browsers give pages the camera on
 it shows only there. Serials
 (magazines, journals) go in the same field by their ISSN (`0317-8471`, the issue after a space: `0317-8471 05`)
 or their barcode (`977…`), and each issue is an item of its own; see "Serials (ISSN)" in
-[docs/bookshelf.md](docs/bookshelf.md).
+[docs/books.md](docs/books.md#serials-issn).
 
 Clicking a book's title opens it in a dialog to edit every field but the title; the ISBN can be set while the
 book has none, and only admins can change or remove one already set. Admins can also delete a book from that
@@ -142,7 +142,7 @@ imported are listed.
 on every book; renaming to a name another author already has merges the two. An author's name, on that page or
 under any book, opens their books: in the catalogue (`/catalogue?author=<id>`), or in your collection
 (`/?author=<id>`) when you are browsing it. Details and decisions are in
-[docs/bookshelf.md](docs/bookshelf.md).
+[docs/books.md](docs/books.md).
 
 ## User management
 
@@ -423,7 +423,7 @@ it, and a test checks that every mapped table and column is in the schema the mi
 
 - **Revisions.** `0001` is the frozen 1.0.0 schema (`bookshelf/db/baseline.py`: `DOMAINS`, `TABLES`,
   `CONSTRAINTS`, `INDEXES`), creating whatever of it is missing; `0002` is the 1.2.0 change of how users log in;
-  `0003` widens `BOOKS.ISBN` to `VARCHAR(18)` for serials' codes (see "Serials (ISSN)" in docs/bookshelf.md);
+  `0003` widens `BOOKS.ISBN` to `VARCHAR(18)` for serials' codes (see "Serials (ISSN)" in docs/books.md);
   `0004` adds `USERS.LAST_LOGIN_AT`, when each user last logged in (UTC); `0005` adds `COLLECTION_BOOKS.SCORE`,
   each user's score (1 to 5) of the books in their collection; `0006` gives PostgreSQL the indexes on foreign keys
   that Firebird makes itself (`BOOK_AUTHORS.AUTHOR_ID`, `COLLECTION_BOOKS.BOOK_ID`, `LOGIN_FAILURES.ID`), and

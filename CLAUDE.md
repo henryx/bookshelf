@@ -43,7 +43,7 @@ Bookshelf library webapp is a webapp to manage a book library built with Flask u
 - `tests/e2e/`: Playwright against a live server (`live_server`, `reader_page`, `admin_page`); `base_url` comes from pytest-base-url (`pytest-playwright[base-url]`), not pytest-playwright's deprecated fallback. CI runners are slower: `wait_for_url` after following a link before typing into an htmx form, and assert only lasting states (not a dialog a quick action closes)
 - `.github/`: `tests.yml` on every push, tag and pull request, then `docker.yml` (image: `latest` for `main`, plus version tags) and `helm.yml` (chart published on version tags only); `audit.yml` runs the audit alone every week; Dependabot updates weekly, with a one-week delay
 - `deploy/helm/bookshelf-chart/`: the chart's `version` and `appVersion` must match `pyproject.toml` and the tag (the `versions` job): bump them together on release; resource names stay `bookshelf`; at most one in-cluster database (`firebird.enabled` or `postgresql.enabled`). Check with `helm lint` / `helm template` (needs `secretKey`, `database.password`, and `database.dsn` or an in-cluster database)
-- `docs/bookshelf.md`: requirements and decisions
+- `docs/`: requirements and decisions, in prose: `README.md` (index), `general.md`, `books.md`, `comics.md` (draft of a feature not built)
 - `dev.env` (dev server) and `test.env` (tests) are deliberately separate: tests wipe tables
 
 ## Code Style
@@ -168,7 +168,7 @@ The quay.io login is in the repository's Actions secrets `QUAY_USERNAME` and `QU
 Every activity (feature, fix, refactoring, tooling, documentation) has a GitHub issue on `origin` (`henryx/bookshelf`, used with `gh`). The repository is public, so never put secrets or personal data in an issue, and ask before opening one that describes an unfixed vulnerability.
 
 1. **Check** before starting: look for an issue covering the activity (`gh issue list --state all --search "<words>"`). Don't start any work (no code, tests or file changes) until this check is done. If GitHub is unreachable or `gh` is not logged in, stop and tell the user; don't work around it by preparing issues offline or fixing first.
-2. **Open** one if none exists (`gh issue create --label enhancement`, or `bug`, `documentation`, `accessibility`): title, scope and an acceptance checklist, linking the section of `docs/bookshelf.md` or `README.md` it concerns. If it comes from `TODO.md`, put the issue's number on its item there.
+2. **Open** one if none exists (`gh issue create --label enhancement`, or `bug`, `documentation`, `accessibility`): title, scope and an acceptance checklist, linking the section of `docs/` or `README.md` it concerns. If it comes from `TODO.md`, put the issue's number on its item there.
 3. **Accept** it when work starts: assign it (`gh issue edit <N> --add-assignee @me`) and comment that the work has started. An open issue with no assignee is the backlog.
 4. **Track** the status in the issue while working:
    - comment at each milestone: failing tests written, implementation done, commits pushed (with their hashes), and any decision or change of scope;
