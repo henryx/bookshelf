@@ -43,7 +43,7 @@ Bookshelf library webapp is a webapp to manage a book library built with Flask u
 - `tests/e2e/`: Playwright against a live server (`live_server`, `reader_page`, `admin_page`); `base_url` comes from pytest-base-url (`pytest-playwright[base-url]`), not pytest-playwright's deprecated fallback. CI runners are slower: `wait_for_url` after following a link before typing into an htmx form, and assert only lasting states (not a dialog a quick action closes)
 - `.github/`: `tests.yml` on every push, tag and pull request, then `docker.yml` (image: `latest` for `main`, plus version tags) and `helm.yml` (chart published on version tags only); `audit.yml` runs the audit alone every week; Dependabot updates weekly, with a one-week delay
 - `deploy/helm/bookshelf-chart/`: the chart's `version` and `appVersion` must match `pyproject.toml` and the tag (the `versions` job): bump them together on release; resource names stay `bookshelf`; at most one in-cluster database (`firebird.enabled` or `postgresql.enabled`). Check with `helm lint` / `helm template` (needs `secretKey`, `database.password`, and `database.dsn` or an in-cluster database)
-- `docs/`: requirements and decisions, in prose: `README.md` (index), `general.md`, `books.md`, `comics.md` (draft of a feature not built)
+- `docs/`: requirements and decisions, in prose: `README.md` (index), `general.md`, `books.md`, `comics.md` (a planned feature, not built)
 - `dev.env` (dev server) and `test.env` (tests) are deliberately separate: tests wipe tables
 
 ## Code Style
