@@ -19,6 +19,8 @@ jobs:
   tox:
     name: ${{ matrix.env }}
     runs-on: ubuntu-latest
+    # Usually under 5; installing a browser's system libraries has taken 13 alone.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -60,6 +62,7 @@ jobs:
   versions:
     name: versions
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       CHART_FILE: deploy/helm/bookshelf-chart/Chart.yaml
     steps:
