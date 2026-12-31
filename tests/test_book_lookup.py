@@ -1,7 +1,11 @@
 """Looking a book up online by its ISBN to fill in the add-book form."""
 
+import json
 import logging
 import re
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 import requests
@@ -172,6 +176,64 @@ def test_look_up_when_both_fail(online_catalogues):
         BookLookupError, match="Could not reach Google Books or Open Library"
     ):
         look_up_isbn(DUNE_ISBN)
+
+
+class _Catalogues(BaseHTTPRequestHandler):
+    """Both have the book, but /google sends its answer a byte at a time."""
+
+    stopping = threading.Event()
+
+    def do_GET(self) -> None:
+        slow = self.path.startswith("/google")
+        answer: dict[str, object] = (
+            {"items": [{"volumeInfo": DUNE}]}
+            if slow
+            else {f"ISBN:{DUNE_ISBN}": {"title": "Dune"}}
+        )
+        body = json.dumps(answer).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if not slow:
+            self.wfile.write(body)
+            return
+        for byte in body:
+            if self.stopping.wait(0.02):
+                return
+            self.wfile.write(bytes([byte]))
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def slow_google(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """
+    A server in place of Google Books and Open Library (_Catalogues): each
+    read of Google's answer is in time, but the whole takes about 5 seconds,
+    and a request has 1.
+    """
+    _Catalogues.stopping.clear()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Catalogues)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    lookup = "bookshelf.models.books.lookup"
+    monkeypatch.setattr(f"{lookup}.GOOGLE_BOOKS_URL", f"{url}/google")
+    monkeypatch.setattr(f"{lookup}.OPEN_LIBRARY_URL", f"{url}/open_library")
+    monkeypatch.setattr(f"{lookup}._TIMEOUT", 1)
+    yield
+    _Catalogues.stopping.set()
+    server.shutdown()
+    server.server_close()
+
+
+def test_look_up_gives_up_on_an_answer_sent_slowly(slow_google, caplog):
+    """The time limit is the whole request's, not each read's."""
+    with caplog.at_level(logging.WARNING):
+        found = look_up_isbn(DUNE_ISBN)
+
+    assert found is not None and found.source == "Open Library"
+    assert f"Looking up ISBN {DUNE_ISBN} in Google Books failed" in caplog.messages
 
 
 # Italian books, in OPAC SBN

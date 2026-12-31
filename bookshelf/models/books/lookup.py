@@ -5,8 +5,10 @@ import logging
 import math
 import re
 from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
 from importlib.metadata import version
+from threading import Thread
 
 import requests
 
@@ -18,8 +20,8 @@ GOOGLE_BOOKS_URL = "https://www.googleapis.com/books/v1/volumes"
 # credentials, unlike ICCU's API (api.iccu.sbn.it), but undocumented.
 OPAC_SBN_URL = "https://opac.sbn.it/opacmobilegw/search.json"
 OPEN_LIBRARY_URL = "https://openlibrary.org/api/books"
-# Seconds to wait for each request: at most four in turn (OPAC SBN may take
-# two), within APP_TIMEOUT.
+# Seconds each whole request gets (_get_json): at most four in turn (OPAC SBN
+# may take two), within APP_TIMEOUT.
 _TIMEOUT = 5
 _HEADERS = {"User-Agent": f"Bookshelf/{version('bookshelf')}"}
 # Also next to letters: OPAC SBN has "c1950" and "stampa2009".
@@ -178,12 +180,29 @@ def _from_open_library(isbn: str) -> FoundBook | None:
 
 
 def _get_json(url: str, params: dict[str, str], headers: dict[str, str]) -> object:
-    """The JSON answer; requests.RequestException when there is none."""
-    response = requests.get(
-        url, params=params, headers={**_HEADERS, **headers}, timeout=_TIMEOUT
-    )
-    response.raise_for_status()
-    return response.json()
+    """
+    The JSON answer; requests.RequestException when there is none within
+    _TIMEOUT. requests' own timeout starts again at each address, redirect and
+    read, so the request runs in a thread, left behind when its time is up.
+    """
+    answer: Future[object] = Future()
+
+    def ask() -> None:
+        try:
+            response = requests.get(
+                url, params=params, headers={**_HEADERS, **headers}, timeout=_TIMEOUT
+            )
+            response.raise_for_status()
+            answer.set_result(response.json())
+        except BaseException as e:  # noqa: BLE001 - answer.result() raises it again
+            answer.set_exception(e)
+
+    # A daemon: one left behind does not hold up the worker's exit.
+    Thread(target=ask, name="book-lookup", daemon=True).start()
+    try:
+        return answer.result(timeout=_TIMEOUT)
+    except TimeoutError as e:
+        raise requests.Timeout(f"No whole answer in {_TIMEOUT} seconds") from e
 
 
 def _member(data: object, key: str) -> object:

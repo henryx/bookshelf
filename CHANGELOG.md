@@ -4,6 +4,13 @@ All notable changes to Bookshelf, newest first. Each version is released as the 
 `quay.io/enricobianchi/bookshelf:<version>` and, from 1.0.2, as the Helm chart
 `oci://quay.io/enricobianchi/bookshelf-chart --version <version>`.
 
+## Unreleased
+
+### Fixes
+
+- **ISBN lookup:** a catalogue that sends its answer slowly is given up after 5 seconds, as one that does not answer. It
+  could hold "Look up" for much longer, and with `APP_THREADS=1` gunicorn could end the worker.
+
 ## 1.13.0 (2026-12-27)
 
 ### New

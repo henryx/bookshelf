@@ -187,12 +187,14 @@ Google Books is asked with the API key `APP_GOOGLE_BOOKS_API_KEY` when it is set
 a day. The key is sent in the `X-goog-api-key` header, not in the URL, because a failed request's error, which is logged,
 shows the URL.
 
-Each request gets 5 seconds. A service that fails (unreachable, too slow, an error or over Google's daily quota) is
-logged and the next is asked; if none has the book and one failed, the form says which could not be reached, since it
-may have the book. The server needs outbound HTTPS to `www.googleapis.com`, `opac.sbn.it` and `openlibrary.org`, and the
-ISBN is all it sends them. A lookup can therefore take 10 seconds, or 20 for an Italian book, since OPAC SBN may be
-asked twice. gunicorn's workers have 4 threads each (`APP_THREADS`), so the others go on being answered: with one
-thread, two lookups held both workers of a pod, and the next page took 9 seconds.
+Each request gets 5 seconds in all, from connecting to the end of the answer. The `requests` library's own timeout
+starts again at each address, redirect and read, so each request runs in a thread that is left behind when its time is
+up. A service that fails (unreachable, too slow, an error or over Google's daily quota) is logged and the next is asked;
+if none has the book and one failed, the form says which could not be reached, since it may have the book. The server
+needs outbound HTTPS to `www.googleapis.com`, `opac.sbn.it` and `openlibrary.org`, and the ISBN is all it sends them. A
+lookup can therefore take 10 seconds, or 20 for an Italian book, since OPAC SBN may be asked twice. gunicorn's workers
+have 4 threads each (`APP_THREADS`), so the others go on being answered: with one thread, two lookups held both workers
+of a pod, and the next page took 9 seconds.
 
 ### Scanning a barcode
 
